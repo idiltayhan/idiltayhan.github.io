@@ -1,182 +1,200 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-
-    <!-- index.html - </head> kapanışından hemen ÖNCE ekle / eski satırı sil -->
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<!-- CDN 1 çökerse Cloudflare’a, o da yoksa yereldeki kopyaya geç -->
-<script>
-if(typeof XLSX==='undefined'){
-  document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.19.3/xlsx.full.min.js"><\\/script>');
-}
-if(typeof XLSX==='undefined'){
-  document.write('<script src="xlsx.full.min.js"><\\/script>'); // / projenin kökünde
-}
-</script>
-
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Proje Değerlendirme Sistemi</title>
+    <meta name="theme-color" content="#151726" />
+    <title>GİT • Proje Değerlendirme Sistemi</title>
+
+    <!-- GİT Kimlik Fontları: DM Sans & Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
 
     <!-- Stil dosyası -->
     <link rel="stylesheet" href="style.css" />
 
-    <!-- SheetJS (XLSX) — Excel’e aktarım için -->
-    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.19.3/dist/xlsx.full.min.js"></script>
+    <!-- SheetJS (XLSX) Excel'e aktarım için -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <script>
+    if (typeof XLSX === 'undefined') {
+        document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.19.3/xlsx.full.min.js"><\\/script>');
+    }
+    if (typeof XLSX === 'undefined') {
+        document.write('<script src="xlsx.full.min.js"><\\/script>');
+    }
+    </script>
 </head>
 <body>
     <div class="container">
+        <!-- GİT ÜST BANT -->
+        <header class="top">
+            <div>
+                <div class="eyebrow">TOBB ETÜ • Görsel İletişim Tasarımı</div>
+                <h1>Proje Değerlendirme</h1>
+                <p class="subtitle">DÇ / PÇ eşleştirmeli not hesaplama, sınıf başarı analizi ve Excel raporlama aracı.</p>
+            </div>
+            <span class="pill">Yerel depolama</span>
+        </header>
+
         <!-- Site açıklaması -->
         <p class="site-disclaimer">
-            Bu platform TOBB ETÜ Görsel İletişim Tasarımı Bölümü tarafından kullanılmak üzere Öğr. Gör. İdil ÖZDEMİR tarafından hazırlanmıştır. Bu platform yalnızca not hesaplama amaçlıdır; veriler lokal depolanır ve
-            hiçbir resmî sisteme gönderilmez.
+            Bu platform TOBB ETÜ Görsel İletişim Tasarımı Bölümü tarafından kullanılmak üzere Öğr. Gör. İdil ÖZDEMİR tarafından hazırlanmıştır. Yalnızca not hesaplama amaçlıdır; veriler tarayıcınızda lokal depolanır ve hiçbir resmî sisteme gönderilmez.
         </p>
 
-        <!-- RAPOR BİLGİLERİ ------------------------------------------------- -->
-        <div class="report-info-section">
-            <h3>Rapor Bilgileri</h3>
+        <!-- ÜST KONTROL IZGARASI: RAPOR BİLGİLERİ + YAPILANDIRMA -->
+        <div class="top-grid">
+            <!-- RAPOR BİLGİLERİ -->
+            <section class="report-info-section panel">
+                <h3>Rapor Bilgileri</h3>
 
-            <div>
-                <label for="evaluationType">Değerlendirme Türü:</label>
-                <select id="evaluationType">
-                    <option value="Ara değerlendirme Proje Sunumu Teslimi 1">Ara değerlendirme Proje Sunumu Teslimi 1</option>
-                    <option value="Ara değerlendirme Proje Sunumu Teslimi 2">Ara değerlendirme Proje Sunumu Teslimi 2</option>
-                    <option value="Ara değerlendirme Proje Sunumu Teslimi 3">Ara değerlendirme Proje Sunumu Teslimi 3</option>
-                    <option value="Ara değerlendirme Proje Sunumu Teslimi 4">Ara değerlendirme Proje Sunumu Teslimi 4</option>
-                    <option value="Ara değerlendirme Proje Sunumu Teslimi 5">Ara değerlendirme Proje Sunumu Teslimi 5</option>
-                    <option value="Ara değerlendirme Proje Sunumu Teslimi 6">Ara değerlendirme Proje Sunumu Teslimi 6</option>
-                    
-                    <option value="Final Proje Sunumu Teslimi">Final Proje Sunumu Teslimi</option>
+                <div class="field-row">
+                    <label for="evaluationType">Değerlendirme Türü</label>
+                    <select id="evaluationType">
+                        <option value="Ara değerlendirme Proje Sunumu Teslimi 1">Ara değerlendirme Proje Sunumu Teslimi 1</option>
+                        <option value="Ara değerlendirme Proje Sunumu Teslimi 2">Ara değerlendirme Proje Sunumu Teslimi 2</option>
+                        <option value="Ara değerlendirme Proje Sunumu Teslimi 3">Ara değerlendirme Proje Sunumu Teslimi 3</option>
+                        <option value="Ara değerlendirme Proje Sunumu Teslimi 4">Ara değerlendirme Proje Sunumu Teslimi 4</option>
+                        <option value="Ara değerlendirme Proje Sunumu Teslimi 5">Ara değerlendirme Proje Sunumu Teslimi 5</option>
+                        <option value="Ara değerlendirme Proje Sunumu Teslimi 6">Ara değerlendirme Proje Sunumu Teslimi 6</option>
 
-                    <option value="Final Projesi Teslimi">Final Projesi Teslimi</option>
-                    
-                    <option value="Final Jüri (Ders Hocası) Notu">Final Jüri (Ders Hocası) Notu</option>
-                    
-                    <option value="Sınıf İçi Uygulama 1">Sınıf İçi Uygulama 1</option>
-                    <option value="Sınıf İçi Uygulama 2">Sınıf İçi Uygulama 2</option>
-                    <option value="Sınıf İçi Uygulama 3">Sınıf İçi Uygulama 3</option>
-                    <option value="Sınıf İçi Uygulama 4">Sınıf İçi Uygulama 4</option>
-                    <option value="Sınıf İçi Uygulama 5">Sınıf İçi Uygulama 5</option>
-                    <option value="Sınıf İçi Uygulama 6">Sınıf İçi Uygulama 6</option>
-                    
-                    <option value="Ara değerlendirme Proje Teslimi 1">Ara değerlendirme Proje Teslimi 1</option>
-                    <option value="Ara değerlendirme Proje Teslimi 2">Ara değerlendirme Proje Teslimi 2</option>
-                    <option value="Ara değerlendirme Proje Teslimi 3">Ara değerlendirme Proje Teslimi 3</option>
-                    <option value="Ara değerlendirme Proje Teslimi 4">Ara değerlendirme Proje Teslimi 4</option>
-                    <option value="Ara değerlendirme Proje Teslimi 5">Ara değerlendirme Proje Teslimi 5</option>
-                    <option value="Ara değerlendirme Proje Teslimi 6">Ara değerlendirme Proje Teslimi 6</option>
+                        <option value="Final Proje Sunumu Teslimi">Final Proje Sunumu Teslimi</option>
+                        <option value="Final Projesi Teslimi">Final Projesi Teslimi</option>
+                        <option value="Final Jüri (Ders Hocası) Notu">Final Jüri (Ders Hocası) Notu</option>
 
-                    <option value="Ödev 1">Ödev 1</option>
-                    <option value="Ödev 2">Ödev 2</option>
-                    <option value="Ödev 3">Ödev 3</option>
-                    <option value="Ödev 4">Ödev 4</option>
-                    <option value="Ödev 5">Ödev 5</option>
-                    <option value="Ödev 6">Ödev 6</option>
-                    <option value="Ödev 7">Ödev 7</option>
-                    <option value="Ödev 8">Ödev 8</option>
-                    <option value="Ödev 9">Ödev 9</option>
-                    <option value="Ödev 10">Ödev 10</option>
-                    <option value="Ödev 11">Ödev 11</option>
-                    <option value="Ödev 12">Ödev 12</option>
-                    
-                    <option value="Proje 1">Proje 1</option>
-                    <option value="Proje 2">Proje 2</option>
-                    <option value="Proje 3">Proje 3</option>
-                    <option value="Proje 4">Proje 4</option>
-                    <option value="Proje 5">Proje 5</option>
-                    <option value="Proje 6">Proje 6</option>
+                        <option value="Sınıf İçi Uygulama 1">Sınıf İçi Uygulama 1</option>
+                        <option value="Sınıf İçi Uygulama 2">Sınıf İçi Uygulama 2</option>
+                        <option value="Sınıf İçi Uygulama 3">Sınıf İçi Uygulama 3</option>
+                        <option value="Sınıf İçi Uygulama 4">Sınıf İçi Uygulama 4</option>
+                        <option value="Sınıf İçi Uygulama 5">Sınıf İçi Uygulama 5</option>
+                        <option value="Sınıf İçi Uygulama 6">Sınıf İçi Uygulama 6</option>
 
-                    <option value="Öğrenci Ödev Sunumu 1">Öğrenci Ödev Sunumu 1</option>
-                    <option value="Öğrenci Ödev Sunumu 2">Öğrenci Ödev Sunumu 2</option>
-                    <option value="Öğrenci Ödev Sunumu 3">Öğrenci Ödev Sunumu 3</option>
-                    <option value="Öğrenci Ödev Sunumu 4">Öğrenci Ödev Sunumu 4</option>
+                        <option value="Ara değerlendirme Proje Teslimi 1">Ara değerlendirme Proje Teslimi 1</option>
+                        <option value="Ara değerlendirme Proje Teslimi 2">Ara değerlendirme Proje Teslimi 2</option>
+                        <option value="Ara değerlendirme Proje Teslimi 3">Ara değerlendirme Proje Teslimi 3</option>
+                        <option value="Ara değerlendirme Proje Teslimi 4">Ara değerlendirme Proje Teslimi 4</option>
+                        <option value="Ara değerlendirme Proje Teslimi 5">Ara değerlendirme Proje Teslimi 5</option>
+                        <option value="Ara değerlendirme Proje Teslimi 6">Ara değerlendirme Proje Teslimi 6</option>
 
-                    <option value="Quiz (Kısa Sınav) 1">Quiz (Kısa Sınav) 1</option>
-                    <option value="Quiz (Kısa Sınav) 2">Quiz (Kısa Sınav) 2</option>
-                    <option value="Quiz (Kısa Sınav) 3">Quiz (Kısa Sınav) 3</option>
-                    <option value="Quiz (Kısa Sınav) 4">Quiz (Kısa Sınav) 4</option>
-                    <option value="Quiz (Kısa Sınav) 5">Quiz (Kısa Sınav) 5</option>
-                    <option value="Quiz (Kısa Sınav) 6">Quiz (Kısa Sınav) 6</option>
-                </select>
-            </div>
+                        <option value="Ödev 1">Ödev 1</option>
+                        <option value="Ödev 2">Ödev 2</option>
+                        <option value="Ödev 3">Ödev 3</option>
+                        <option value="Ödev 4">Ödev 4</option>
+                        <option value="Ödev 5">Ödev 5</option>
+                        <option value="Ödev 6">Ödev 6</option>
+                        <option value="Ödev 7">Ödev 7</option>
+                        <option value="Ödev 8">Ödev 8</option>
+                        <option value="Ödev 9">Ödev 9</option>
+                        <option value="Ödev 10">Ödev 10</option>
+                        <option value="Ödev 11">Ödev 11</option>
+                        <option value="Ödev 12">Ödev 12</option>
 
-            <div>
-                <label for="courseCode">Ders Kodu / Şube:</label>
-                <input id="courseCode" type="text" placeholder="Örn: GIT301-A" />
-            </div>
+                        <option value="Proje 1">Proje 1</option>
+                        <option value="Proje 2">Proje 2</option>
+                        <option value="Proje 3">Proje 3</option>
+                        <option value="Proje 4">Proje 4</option>
+                        <option value="Proje 5">Proje 5</option>
+                        <option value="Proje 6">Proje 6</option>
 
-            <div>
-                <label for="instructorName">Öğr. Gör.:</label>
-                <input id="instructorName" type="text" placeholder="Ad Soyad" />
-            </div>
-        </div>
+                        <option value="Öğrenci Ödev Sunumu 1">Öğrenci Ödev Sunumu 1</option>
+                        <option value="Öğrenci Ödev Sunumu 2">Öğrenci Ödev Sunumu 2</option>
+                        <option value="Öğrenci Ödev Sunumu 3">Öğrenci Ödev Sunumu 3</option>
+                        <option value="Öğrenci Ödev Sunumu 4">Öğrenci Ödev Sunumu 4</option>
 
-        <h1>Proje Değerlendirme Sistemi</h1>
+                        <option value="Quiz (Kısa Sınav) 1">Quiz (Kısa Sınav) 1</option>
+                        <option value="Quiz (Kısa Sınav) 2">Quiz (Kısa Sınav) 2</option>
+                        <option value="Quiz (Kısa Sınav) 3">Quiz (Kısa Sınav) 3</option>
+                        <option value="Quiz (Kısa Sınav) 4">Quiz (Kısa Sınav) 4</option>
+                        <option value="Quiz (Kısa Sınav) 5">Quiz (Kısa Sınav) 5</option>
+                        <option value="Quiz (Kısa Sınav) 6">Quiz (Kısa Sınav) 6</option>
+                    </select>
+                </div>
 
-        <!-- YAPILANDIRMA ---------------------------------------------------- -->
-        <div class="config-section">
-            <h2>Yapılandırma</h2>
+                <div class="field-row">
+                    <label for="courseCode">Ders Kodu / Şube</label>
+                    <input id="courseCode" type="text" placeholder="Örn: GİT 301-A" />
+                </div>
 
-            <div>
-                <label for="numProjects">Proje Sayısı:</label>
-                <input id="numProjects" type="number" value="3" min="1" />
-            </div>
+                <div class="field-row">
+                    <label for="instructorName">Öğr. Gör.</label>
+                    <input id="instructorName" type="text" placeholder="Ad Soyad" />
+                </div>
+            </section>
 
-            <div>
-                <label for="numCriteria">Kriter Sayısı:</label>
-                <input id="numCriteria" type="number" value="3" min="1" />
-            </div>
+            <!-- YAPILANDIRMA -->
+            <section class="config-section panel">
+                <h2>Yapılandırma</h2>
 
-            <button id="setConfigButton">Yapılandırmayı Uygula</button>
+                <div class="config-numbers">
+                    <div class="field-row">
+                        <label for="numProjects">Proje Sayısı</label>
+                        <input id="numProjects" type="number" value="3" min="1" />
+                    </div>
 
-            <div class="dbp-import-row">
-                <label for="courseSelect">Ders Bilgi Paketinden Yükle:</label>
-                <select id="courseSelect">
-                    <option value="">— Ders Seçin —</option>
-                </select>
-            </div>
+                    <div class="field-row">
+                        <label for="numCriteria">Kriter Sayısı</label>
+                        <input id="numCriteria" type="number" value="3" min="1" />
+                    </div>
+                </div>
+
+                <button id="setConfigButton">Yapılandırmayı Uygula</button>
+
+                <div class="dbp-import-row">
+                    <label for="courseSelect">Ders Bilgi Paketinden Yükle</label>
+                    <select id="courseSelect">
+                        <option value="">Ders Seçin</option>
+                    </select>
+                </div>
+            </section>
         </div>
 
         <!-- Proje / kriter isimleri -->
-        <div id="namesConfigSection" style="display:none;">
+        <section id="namesConfigSection" class="panel" style="display:none;">
             <h3>Proje ve Kriter İsimleri</h3>
-            <div id="projectNamesContainer"></div>
-            <div id="criteriaNamesContainer"></div>
+            <div class="names-grid">
+                <div id="projectNamesContainer"></div>
+                <div id="criteriaNamesContainer"></div>
+            </div>
             <button id="saveNamesButton">İsimleri Kaydet & Tabloyu Güncelle</button>
-        </div>
+        </section>
 
-        <!-- ÖĞRENCİ --------------------------------------------------------- -->
-        <div class="student-section">
+        <!-- ÖĞRENCİ -->
+        <section class="student-section panel">
             <h2>Öğrenci Ekle</h2>
-            <input
-                id="studentNameInput"
-                type="text"
-                placeholder="Öğrenci Adı Soyadı"
-            />
-            <button id="addStudentButton">Öğrenci Ekle</button>
-            <button id="sortStudentsButton">A-Z Sırala</button>
+            <div class="student-input-row">
+                <input
+                    id="studentNameInput"
+                    type="text"
+                    placeholder="Öğrenci Adı Soyadı"
+                />
+                <button id="addStudentButton">+ Öğrenci Ekle</button>
+                <button id="sortStudentsButton">A-Z Sırala</button>
+            </div>
 
             <div class="csv-import-row">
                 <input id="csvFileInput" type="file" accept=".csv" style="display:none;" />
                 <button id="csvImportButton">CSV'den Öğrenci Yükle</button>
-                <span class="csv-hint">Ders dizelgesi CSV dosyasından Ad-Soyad ve Numara çekilir</span>
+                <span class="csv-hint">Ders çizelgesi CSV dosyasından Ad-Soyad ve Numara otomatik çekilir.</span>
             </div>
-        </div>
+        </section>
 
-        <!-- VERİ / EXPORT BUTONLARI ---------------------------------------- -->
+        <!-- VERİ / EXPORT BUTONLARI -->
         <div class="data-buttons">
-            <button id="saveDataButton">Kaydet</button>
-            <button id="loadDataButton">Yükle</button>
-            <button id="clearDataButton">Temizle</button>
-            <button id="nukeAllSlotsButton">Tüm Kayıtları Sil</button>
-            <!-- Excel butonu -->
-            <button id="exportExcelButton">Excel’e Aktar</button>
+            <div class="data-buttons-left">
+                <button id="saveDataButton">Kaydet</button>
+                <button id="loadDataButton">Yükle</button>
+                <button id="clearDataButton">Temizle</button>
+                <button id="nukeAllSlotsButton">Tüm Kayıtları Sil</button>
+            </div>
+            <button id="exportExcelButton">Excel'e Aktar</button>
         </div>
 
         <!-- Dinamik başlık + tablo -->
         <div id="dynamicTableTitle" class="dynamic-table-title"></div>
-        <h2>Değerlendirme Tablosu</h2>
-        <div id="gradingTableContainer">
+        <div class="table-section-head">
+            <h2>Değerlendirme Tablosu</h2>
+        </div>
+        <div id="gradingTableContainer" class="table-panel">
             <p class="placeholder-text">
                 Lütfen yapılandırmayı tamamlayıp öğrenci ekleyin.
             </p>
@@ -185,14 +203,16 @@ if(typeof XLSX==='undefined'){
         <!-- Ana otomatik doldurma butonu -->
         <div id="masterFillSection" class="master-fill-section">
             <button id="masterFillButton">Hedef Notları Dağıt</button>
-            <span class="master-fill-hint">Hedef notu girilmiş tüm öğrencilerin kriter notlarını otomatik doldurur</span>
+            <span class="master-fill-hint">Hedef notu girilmiş tüm öğrencilerin kriter notlarını otomatik doldurur.</span>
         </div>
 
         <!-- Sınıf başarı istatistikleri -->
         <div id="classSuccessStats"></div>
+
+        <footer class="site-footer">© İdil Özdemir • TOBB ETÜ Görsel İletişim Tasarımı</footer>
     </div>
 
-    <!-- KAYDET / YÜKLE OVERLAY ------------------------------------------- -->
+    <!-- KAYDET / YÜKLE OVERLAY -->
     <div id="slotOverlay" class="slot-overlay">
         <div class="slot-modal">
             <div class="slot-modal-header">
@@ -200,8 +220,8 @@ if(typeof XLSX==='undefined'){
                 <button id="slotModalClose" class="slot-close-btn">&times;</button>
             </div>
             <div id="slotNameRow" class="slot-name-row">
-                <label>Kayıt adı:</label>
-                <input id="slotNameInput" type="text" placeholder="Örn: GRT321 Ara Değ. 1" />
+                <label for="slotNameInput">Kayıt adı:</label>
+                <input id="slotNameInput" type="text" placeholder="Örn: GRT 321 Ara Değ. 1" />
             </div>
             <div id="slotButtons" class="slot-buttons"></div>
         </div>
