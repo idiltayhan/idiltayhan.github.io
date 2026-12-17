@@ -1,4 +1,4 @@
-/* GİT Görsel Kimliği — Proje Değerlendirme Sistemi */
+/* GİT Görsel Kimliği — DÇ/PÇ & Son Not Hesaplayıcı */
 :root {
     --bg: #f2f3f7;
     --panel: #ffffff;
@@ -12,6 +12,9 @@
     --green: #17744e;
     --green-bg: #dff0e4;
     --green-line: #adcfb8;
+    --yellow: #855a04;
+    --yellow-bg: #fff0bd;
+    --yellow-line: #dfcb87;
     --red: #a52036;
     --red-bg: #fae1e5;
     --red-line: #e3a7ad;
@@ -52,11 +55,15 @@ select:focus-visible {
     outline-offset: 2px;
 }
 
+[hidden] {
+    display: none !important;
+}
+
 .container {
     width: 100%;
     max-width: 1440px;
     margin: 0 auto;
-    padding: 28px clamp(16px, 3vw, 44px) 56px;
+    padding: 26px clamp(16px, 3vw, 44px) 56px;
 }
 
 /* ------- GİT ÜST BANT (HERO) ------- */
@@ -124,7 +131,7 @@ h1, h2, h3, h4 {
 }
 
 .subtitle {
-    max-width: 52ch;
+    max-width: 56ch;
     color: #ebecff;
     font-size: 14px;
     line-height: 1.45;
@@ -142,6 +149,74 @@ h1, h2, h3, h4 {
     padding: 7px 11px;
     line-height: 1.3;
     white-space: nowrap;
+}
+
+/* ------- ANA ARAÇ SEÇİCİ (2 TOOL) ------- */
+.tool-switcher {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.tool-tab {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    text-align: left;
+    padding: 15px 18px;
+    background: #fff;
+    color: var(--ink);
+    border: 1.5px solid var(--line);
+    border-radius: 5px;
+    box-shadow: var(--shadow);
+    transition: border-color 0.16s, background 0.16s, transform 0.12s;
+}
+
+.tool-tab:hover:not(.active) {
+    border-color: var(--accent);
+    background: #f8f9ff;
+}
+
+.tool-tab.active {
+    background: var(--nav);
+    color: #fff;
+    border-color: var(--nav);
+}
+
+.tool-tab-num {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 4px;
+    display: grid;
+    place-items: center;
+    font: 700 15px/1 var(--display);
+    background: #e6e8f2;
+    color: var(--nav);
+}
+
+.tool-tab.active .tool-tab-num {
+    background: var(--lime);
+    color: var(--nav);
+}
+
+.tool-tab-text b {
+    display: block;
+    font: 700 17px/1.2 var(--display);
+    letter-spacing: -0.03em;
+}
+
+.tool-tab-text small {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--muted);
+    margin-top: 3px;
+}
+
+.tool-tab.active .tool-tab-text small {
+    color: #bfc2d4;
 }
 
 /* ------- AÇIKLAMA BANDI ------- */
@@ -180,19 +255,25 @@ h1, h2, h3, h4 {
     flex-direction: column;
 }
 
-.report-info-section {
+.report-info-section,
+.sn-meta-panel {
     border-top: 3px solid var(--accent);
 }
 
-.config-section {
+.config-section,
+.sn-student-panel {
     border-top: 3px solid var(--nav);
 }
 
 .report-info-section h3,
 .config-section h2,
 .student-section h2,
-#namesConfigSection h3 {
-    font-size: 20px;
+#namesConfigSection h3,
+.sn-meta-panel h3,
+.sn-student-panel h2,
+.sn-weights-panel h3,
+.sn-jury-config-panel h3 {
+    font-size: 19px;
     margin: 0 0 16px;
     text-align: left;
 }
@@ -205,7 +286,8 @@ h1, h2, h3, h4 {
 }
 
 .field-row label,
-.dbp-import-row label {
+.dbp-import-row label,
+.sn-weight-card label {
     font-size: 13px;
     font-weight: 700;
     color: var(--ink);
@@ -288,6 +370,61 @@ button:active {
     transform: translateY(1px);
 }
 
+.btn-secondary,
+#sortStudentsButton,
+#loadDataButton {
+    background: #e6e8f2;
+    color: #222747;
+    white-space: nowrap;
+}
+.btn-secondary:hover,
+#sortStudentsButton:hover,
+#loadDataButton:hover {
+    background: #d7dbe9;
+}
+
+.btn-dark,
+#csvImportButton {
+    background: var(--nav);
+    color: #fff;
+    white-space: nowrap;
+}
+.btn-dark:hover,
+#csvImportButton:hover {
+    background: #252840;
+}
+
+.btn-danger,
+#clearDataButton {
+    background: var(--red-bg);
+    color: var(--red);
+    white-space: nowrap;
+}
+.btn-danger:hover,
+#clearDataButton:hover {
+    background: #f5ccd3;
+}
+
+.btn-green,
+#exportExcelButton {
+    background: var(--green);
+    color: #fff;
+    white-space: nowrap;
+}
+.btn-green:hover,
+#exportExcelButton:hover {
+    background: #125d3e;
+}
+
+.btn-lime {
+    background: var(--lime);
+    color: var(--nav);
+    white-space: nowrap;
+}
+.btn-lime:hover {
+    background: #c3eb32;
+}
+
 #setConfigButton {
     width: 100%;
     margin-bottom: 16px;
@@ -297,49 +434,9 @@ button:active {
     margin-top: 16px;
 }
 
-#addStudentButton {
-    background: var(--accent);
+#addStudentButton,
+#sn-add-student {
     white-space: nowrap;
-}
-#addStudentButton:hover {
-    background: var(--accent-hover);
-}
-
-#sortStudentsButton {
-    background: #e6e8f2;
-    color: #222747;
-    white-space: nowrap;
-}
-#sortStudentsButton:hover {
-    background: #d7dbe9;
-}
-
-#csvImportButton {
-    background: var(--nav);
-    color: #fff;
-    white-space: nowrap;
-}
-#csvImportButton:hover {
-    background: #252840;
-}
-
-#saveDataButton {
-    background: var(--accent);
-}
-#loadDataButton {
-    background: #e6e8f2;
-    color: #222747;
-}
-#loadDataButton:hover {
-    background: #d7dbe9;
-}
-
-#clearDataButton {
-    background: var(--red-bg);
-    color: var(--red);
-}
-#clearDataButton:hover {
-    background: #f5ccd3;
 }
 
 #nukeAllSlotsButton {
@@ -349,14 +446,6 @@ button:active {
 }
 #nukeAllSlotsButton:hover {
     background: var(--red-bg);
-}
-
-#exportExcelButton {
-    background: var(--green);
-    color: #fff;
-}
-#exportExcelButton:hover {
-    background: #125d3e;
 }
 
 /* ------- PROJE & KRİTER İSİMLERİ ------- */
@@ -443,7 +532,7 @@ button:active {
     border-top: 1px solid var(--line);
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     flex-wrap: wrap;
 }
 
@@ -496,10 +585,10 @@ button:active {
 }
 
 .table-section-head h2 {
-    font-size: 24px;
+    font-size: 23px;
 }
 
-/* ------- DEĞERLENDİRME TABLOSU ------- */
+/* ------- DEĞERLENDİRME TABLOLARI ------- */
 .table-panel {
     background: #fff;
     border: 1px solid var(--line);
@@ -547,7 +636,7 @@ tbody tr:hover td {
 }
 
 td input[type="number"] {
-    width: 66px;
+    width: 72px;
     padding: 6px 8px;
     text-align: center;
     font-weight: 700;
@@ -567,7 +656,7 @@ td input[type="number"] {
 }
 
 .student-no-col {
-    min-width: 96px;
+    min-width: 80px;
     font-size: 13px;
     color: var(--muted);
     text-align: center;
@@ -575,7 +664,7 @@ td input[type="number"] {
 }
 
 .student-name-col {
-    min-width: 170px;
+    min-width: 175px;
     font-weight: 700;
     position: sticky;
     left: 0;
@@ -614,6 +703,34 @@ thead .student-name-col {
     color: var(--green);
 }
 
+.letter-grade-col {
+    text-align: center !important;
+    background: var(--accent) !important;
+    color: #fff !important;
+    min-width: 90px;
+}
+
+.letter-grade-cell {
+    text-align: center;
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 15px;
+}
+
+.letter-pill {
+    display: inline-block;
+    min-width: 42px;
+    padding: 4px 8px;
+    border-radius: 3px;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+}
+.letter-pill.grade-high { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-line); }
+.letter-pill.grade-mid  { background: #eef0ff; color: var(--accent); border: 1px solid #c5c9f7; }
+.letter-pill.grade-low  { background: var(--yellow-bg); color: var(--yellow); border: 1px solid var(--yellow-line); }
+.letter-pill.grade-fail { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-line); }
+
 /* ------- SİL BUTONU ------- */
 .delete-student-btn {
     background: var(--red-bg);
@@ -628,7 +745,253 @@ thead .student-name-col {
     background: #f5ccd3;
 }
 
-/* ------- SINIF BAŞARI İSTATİSTİKLERİ ------- */
+/* ------- SON NOT HESAPLAYICI ÖZEL STİLLERİ ------- */
+.sn-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.sn-meta-grid .field-row {
+    margin-bottom: 0;
+}
+
+.sn-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.sn-subtabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.sn-subtab {
+    background: #fff;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 10px 15px;
+    font-size: 14px;
+    border-radius: 4px;
+}
+
+.sn-subtab:hover:not(.active) {
+    background: #e6e8f2;
+    color: var(--ink);
+}
+
+.sn-subtab.active {
+    background: var(--nav);
+    color: #fff;
+    border-color: var(--nav);
+}
+
+.sn-toolbar-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.sn-panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.sn-panel-head h3 {
+    margin: 0;
+}
+
+.sn-weight-badge {
+    font: 700 13px/1.2 var(--display);
+    padding: 6px 11px;
+    border-radius: 3px;
+}
+.sn-weight-badge.ok {
+    background: var(--green-bg);
+    color: var(--green);
+    border: 1px solid var(--green-line);
+}
+.sn-weight-badge.warn {
+    background: var(--red-bg);
+    color: var(--red);
+    border: 1px solid var(--red-line);
+}
+
+.sn-weights-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.sn-weight-card {
+    background: #fafbfe;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 14px;
+    display: grid;
+    gap: 8px;
+}
+
+.sn-weight-input-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--line);
+}
+
+.sn-weight-input-wrap input {
+    width: 84px;
+    text-align: center;
+    font-weight: 700;
+}
+
+.sn-jury-top-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.sn-mult-field {
+    margin-bottom: 0;
+    max-width: 260px;
+}
+
+.sn-jury-actions-inline {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.sn-jury-chips {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 10px;
+}
+
+.sn-jury-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #fafbfe;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    border-radius: 4px;
+    padding: 8px 10px;
+}
+
+.sn-jury-chip-num {
+    font: 700 12px/1 var(--display);
+    color: var(--accent);
+    min-width: 24px;
+}
+
+.sn-jury-chip input {
+    padding: 6px 9px;
+    font-size: 13px;
+}
+
+.sn-jury-remove {
+    background: var(--red-bg);
+    color: var(--red);
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 3px;
+    font-size: 16px;
+}
+.sn-jury-remove:hover {
+    background: #f5ccd3;
+}
+
+.sn-stats-panel {
+    margin-top: 22px;
+    padding: 20px 24px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    box-shadow: var(--shadow);
+}
+
+.sn-stats-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.sn-stats-top h3 {
+    font-size: 19px;
+}
+
+.sn-stats-summary {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.sn-stats-summary strong {
+    color: var(--ink);
+    font-family: var(--display);
+}
+
+.sn-grade-dist {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.sn-dist-box {
+    background: #fafbfe;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 10px 8px;
+    text-align: center;
+}
+
+.sn-dist-box b {
+    display: block;
+    font: 700 14px/1.2 var(--display);
+    color: var(--nav);
+}
+
+.sn-dist-box span {
+    display: block;
+    font: 700 22px/1.2 var(--display);
+    color: var(--accent);
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+}
+
+.sn-dist-box.fail span {
+    color: var(--red);
+}
+
+/* ------- SINIF BAŞARI İSTATİSTİKLERİ (DÇ/PÇ) ------- */
 #classSuccessStats {
     margin-top: 28px;
     padding: 24px;
@@ -928,20 +1291,33 @@ body.cheat-mode .master-fill-section.has-data {
 }
 
 /* ------- RESPONSIVE ------- */
-@media (max-width: 960px) {
+@media (max-width: 980px) {
     .top-grid,
-    .names-grid {
+    .names-grid,
+    .sn-weights-grid {
         grid-template-columns: 1fr;
+    }
+    .sn-meta-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+    .sn-grade-dist {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 680px) {
+    .tool-switcher {
+        grid-template-columns: 1fr;
+    }
     .top {
         flex-direction: column;
         align-items: flex-start;
     }
     .top::after {
         display: none;
+    }
+    .sn-meta-grid {
+        grid-template-columns: 1fr;
     }
     .student-input-row {
         flex-wrap: wrap;
@@ -960,7 +1336,8 @@ body.cheat-mode .master-fill-section.has-data {
         display: grid;
         grid-template-columns: 1fr 1fr;
     }
-    #exportExcelButton {
+    #exportExcelButton,
+    #sn-export-excel-btn {
         width: 100%;
     }
 }
