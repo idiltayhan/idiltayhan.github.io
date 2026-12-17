@@ -12,7 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
 
     <!-- Stil dosyası -->
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=3" />
 
     <!-- SheetJS (XLSX) Excel'e aktarım için -->
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -168,16 +168,9 @@
                 <section class="config-section panel">
                     <h2>Yapılandırma</h2>
 
-                    <div class="config-numbers">
-                        <div class="field-row">
-                            <label for="numProjects">Proje Sayısı</label>
-                            <input id="numProjects" type="number" value="3" min="1" />
-                        </div>
-
-                        <div class="field-row">
-                            <label for="numCriteria">Kriter Sayısı</label>
-                            <input id="numCriteria" type="number" value="3" min="1" />
-                        </div>
+                    <div class="field-row">
+                        <label for="numProjects">Proje Sayısı</label>
+                        <input id="numProjects" type="number" value="3" min="1" />
                     </div>
 
                     <button id="setConfigButton">Yapılandırmayı Uygula</button>
@@ -322,8 +315,8 @@
     </div>
 
     <!-- Mevcut DÇ/PÇ JS -->
-    <script src="script.js"></script>
+    <script src="script.js?v=3"></script>
     <!-- Araç Seçici + Excel Görünümlü Son Not Hesaplayıcı JS -->
-    <script src="son-not.js"></script>
+    <script src="son-not.js?v=3"></script>
 </body>
 </html>
