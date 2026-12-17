@@ -1,4 +1,4 @@
-/* GİT Görsel Kimliği — DÇ/PÇ & Son Not Hesaplayıcı */
+/* GİT Görsel Kimliği: DÇ/PÇ & Son Not Hesaplayıcı */
 :root {
     --bg: #f2f3f7;
     --panel: #ffffff;
@@ -50,7 +50,8 @@ button {
 
 button:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+textarea:focus-visible {
     outline: 3px solid #646cff;
     outline-offset: 2px;
 }
@@ -59,14 +60,141 @@ select:focus-visible {
     display: none !important;
 }
 
+/* =========================================================================
+   ÜST SEVİYE ANA MENÜ (EN ÜST HİYERARŞİ)
+   ========================================================================= */
+.app-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--nav);
+    color: #fff;
+    border-bottom: 1px solid #2b2f48;
+    box-shadow: 0 6px 24px rgba(15, 17, 30, 0.22);
+}
+
+.app-topbar-inner {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 12px clamp(16px, 3vw, 44px);
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+.app-brand {
+    flex: none;
+    display: flex;
+    align-items: center;
+    padding-right: 22px;
+    border-right: 1px solid #353852;
+}
+
+.app-brand-word b {
+    display: block;
+    font: 700 26px/0.95 var(--display);
+    letter-spacing: -0.06em;
+    color: #fff;
+}
+
+.app-brand-dot {
+    color: #a8b1ff;
+}
+
+.app-brand-word small {
+    display: block;
+    margin-top: 4px;
+    font: 600 11.5px/1.2 var(--sans);
+    letter-spacing: 0.03em;
+    color: #acaec0;
+}
+
+.tool-switcher {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.tool-tab {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    text-align: left;
+    padding: 11px 16px;
+    background: #22253a;
+    color: #d3d6e8;
+    border: 1.5px solid #363a57;
+    border-radius: 5px;
+    transition: background 0.16s, border-color 0.16s, color 0.16s, transform 0.1s;
+}
+
+.tool-tab:hover:not(.active) {
+    background: #2c304a;
+    border-color: #585e8a;
+    color: #fff;
+}
+
+.tool-tab.active {
+    background: var(--lime);
+    color: var(--nav);
+    border-color: var(--lime);
+    box-shadow: 0 4px 16px rgba(211, 250, 71, 0.22);
+}
+
+.tool-tab-num {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 4px;
+    display: grid;
+    place-items: center;
+    font: 700 14px/1 var(--display);
+    background: #303452;
+    color: #eceefa;
+}
+
+.tool-tab.active .tool-tab-num {
+    background: var(--nav);
+    color: var(--lime);
+}
+
+.tool-tab-text {
+    min-width: 0;
+}
+
+.tool-tab-text b {
+    display: block;
+    font: 700 16px/1.18 var(--display);
+    letter-spacing: -0.03em;
+}
+
+.tool-tab-text small {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: #a9aec7;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tool-tab.active .tool-tab-text small {
+    color: #2f3340;
+}
+
+/* =========================================================================
+   ANA ÇALIŞMA ALANI & ALT SEVİYE AKTİF ARAÇ BAŞLIĞI
+   ========================================================================= */
 .container {
     width: 100%;
     max-width: 1440px;
     margin: 0 auto;
-    padding: 26px clamp(16px, 3vw, 44px) 56px;
+    padding: 20px clamp(16px, 3vw, 44px) 56px;
 }
 
-/* ------- GİT ÜST BANT (HERO) ------- */
 .top {
     position: relative;
     isolation: isolate;
@@ -75,20 +203,20 @@ select:focus-visible {
     justify-content: space-between;
     align-items: center;
     gap: 16px;
-    padding: 24px clamp(20px, 3vw, 36px) 26px;
+    padding: 18px clamp(18px, 2.5vw, 28px);
     background: #2a30ce;
     color: #fff;
     border-radius: 5px;
-    margin-bottom: 16px;
-    box-shadow: 0 9px 22px #2a30ce26;
+    margin-bottom: 14px;
+    box-shadow: 0 7px 18px #2a30ce22;
 }
 
 .top::before {
     content: "";
     position: absolute;
     z-index: -1;
-    inset: 0 0 0 43%;
-    background: repeating-linear-gradient(130deg, transparent 0 33px, #ffffff23 33px 34px, transparent 34px 48px);
+    inset: 0 0 0 46%;
+    background: repeating-linear-gradient(130deg, transparent 0 33px, #ffffff20 33px 34px, transparent 34px 48px);
     mask-image: linear-gradient(90deg, transparent, #000 80%);
     pointer-events: none;
 }
@@ -97,22 +225,22 @@ select:focus-visible {
     content: "";
     position: absolute;
     z-index: -1;
-    right: -82px;
-    bottom: -330px;
+    right: -95px;
+    bottom: -355px;
     width: 470px;
     height: 470px;
-    border: 1px solid #ffffff63;
+    border: 1px solid #ffffff52;
     border-radius: 50%;
-    box-shadow: 0 0 0 32px #ffffff08, 0 0 0 68px #ffffff08;
+    box-shadow: 0 0 0 32px #ffffff07, 0 0 0 68px #ffffff07;
     pointer-events: none;
 }
 
 .eyebrow {
-    font: 700 11px/1.4 var(--sans);
-    letter-spacing: 0.12em;
+    font: 700 11px/1.3 var(--sans);
+    letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: #e2e4ff;
-    margin: 0 0 8px;
+    color: #d6daff;
+    margin: 0 0 4px;
 }
 
 h1, h2, h3, h4 {
@@ -125,111 +253,44 @@ h1, h2, h3, h4 {
 
 .top h1 {
     color: #fff;
-    font-size: clamp(30px, 3.8vw, 46px);
-    line-height: 1.02;
-    margin: 0 0 8px;
+    font-size: clamp(23px, 2.8vw, 32px);
+    line-height: 1.06;
+    margin: 0 0 4px;
 }
 
 .subtitle {
-    max-width: 56ch;
-    color: #ebecff;
-    font-size: 14px;
-    line-height: 1.45;
+    max-width: 68ch;
+    color: #e6e8ff;
+    font-size: 13.5px;
+    line-height: 1.4;
     margin: 0;
 }
 
 .pill {
     position: relative;
     flex: none;
-    background: var(--lime);
-    color: var(--nav);
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    color: #fff;
     font-weight: 700;
     font-size: 12px;
     border-radius: 3px;
-    padding: 7px 11px;
-    line-height: 1.3;
+    padding: 6px 10px;
+    line-height: 1.25;
     white-space: nowrap;
-}
-
-/* ------- ANA ARAÇ SEÇİCİ (2 TOOL) ------- */
-.tool-switcher {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin-bottom: 16px;
-}
-
-.tool-tab {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    text-align: left;
-    padding: 15px 18px;
-    background: #fff;
-    color: var(--ink);
-    border: 1.5px solid var(--line);
-    border-radius: 5px;
-    box-shadow: var(--shadow);
-    transition: border-color 0.16s, background 0.16s, transform 0.12s;
-}
-
-.tool-tab:hover:not(.active) {
-    border-color: var(--accent);
-    background: #f8f9ff;
-}
-
-.tool-tab.active {
-    background: var(--nav);
-    color: #fff;
-    border-color: var(--nav);
-}
-
-.tool-tab-num {
-    flex: none;
-    width: 38px;
-    height: 38px;
-    border-radius: 4px;
-    display: grid;
-    place-items: center;
-    font: 700 15px/1 var(--display);
-    background: #e6e8f2;
-    color: var(--nav);
-}
-
-.tool-tab.active .tool-tab-num {
-    background: var(--lime);
-    color: var(--nav);
-}
-
-.tool-tab-text b {
-    display: block;
-    font: 700 17px/1.2 var(--display);
-    letter-spacing: -0.03em;
-}
-
-.tool-tab-text small {
-    display: block;
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--muted);
-    margin-top: 3px;
-}
-
-.tool-tab.active .tool-tab-text small {
-    color: #bfc2d4;
 }
 
 /* ------- AÇIKLAMA BANDI ------- */
 .site-disclaimer {
-    margin: 0 0 22px;
-    padding: 11px 16px;
+    margin: 0 0 18px;
+    padding: 10px 14px;
     background: #fff;
     border: 1px solid var(--line);
     border-left: 4px solid var(--nav);
     border-radius: 4px;
-    font-size: 13px;
+    font-size: 12.5px;
     color: var(--muted);
-    line-height: 1.5;
+    line-height: 1.48;
 }
 
 /* ------- PANEL & IZGARA ------- */
@@ -255,24 +316,18 @@ h1, h2, h3, h4 {
     flex-direction: column;
 }
 
-.report-info-section,
-.sn-meta-panel {
+.report-info-section {
     border-top: 3px solid var(--accent);
 }
 
-.config-section,
-.sn-student-panel {
+.config-section {
     border-top: 3px solid var(--nav);
 }
 
 .report-info-section h3,
 .config-section h2,
 .student-section h2,
-#namesConfigSection h3,
-.sn-meta-panel h3,
-.sn-student-panel h2,
-.sn-weights-panel h3,
-.sn-jury-config-panel h3 {
+#namesConfigSection h3 {
     font-size: 19px;
     margin: 0 0 16px;
     text-align: left;
@@ -286,8 +341,7 @@ h1, h2, h3, h4 {
 }
 
 .field-row label,
-.dbp-import-row label,
-.sn-weight-card label {
+.dbp-import-row label {
     font-size: 13px;
     font-weight: 700;
     color: var(--ink);
@@ -585,10 +639,10 @@ button:active {
 }
 
 .table-section-head h2 {
-    font-size: 23px;
+    font-size: 22px;
 }
 
-/* ------- DEĞERLENDİRME TABLOLARI ------- */
+/* ------- DÇ/PÇ DEĞERLENDİRME TABLOSU (izole) ------- */
 .table-panel {
     background: #fff;
     border: 1px solid var(--line);
@@ -597,20 +651,21 @@ button:active {
     overflow-x: auto;
 }
 
-table {
+#gradingTableContainer table {
     width: 100%;
     border-collapse: collapse;
     font-size: 14px;
 }
 
-th, td {
+#gradingTableContainer th,
+#gradingTableContainer td {
     border: 1px solid var(--line);
     padding: 10px 12px;
     text-align: left;
     white-space: nowrap;
 }
 
-thead tr:first-child th {
+#gradingTableContainer thead tr:first-child th {
     background: var(--nav);
     color: #fff;
     font-family: var(--display);
@@ -619,7 +674,7 @@ thead tr:first-child th {
     border-color: #2c3049;
 }
 
-thead tr:nth-child(2) th {
+#gradingTableContainer thead tr:nth-child(2) th {
     background: #23263d;
     color: #dfe2f6;
     font-size: 12px;
@@ -627,15 +682,15 @@ thead tr:nth-child(2) th {
     border-color: #343855;
 }
 
-tbody tr:nth-child(even) td {
+#gradingTableContainer tbody tr:nth-child(even) td {
     background: #fafbfe;
 }
 
-tbody tr:hover td {
+#gradingTableContainer tbody tr:hover td {
     background: #eef0ff;
 }
 
-td input[type="number"] {
+#gradingTableContainer td input[type="number"] {
     width: 72px;
     padding: 6px 8px;
     text-align: center;
@@ -672,15 +727,15 @@ td input[type="number"] {
     z-index: 1;
 }
 
-tbody tr:nth-child(even) .student-name-col {
+#gradingTableContainer tbody tr:nth-child(even) .student-name-col {
     background: #fafbfe;
 }
 
-tbody tr:hover .student-name-col {
+#gradingTableContainer tbody tr:hover .student-name-col {
     background: #eef0ff;
 }
 
-thead .student-name-col {
+#gradingTableContainer thead .student-name-col {
     background: var(--nav) !important;
     z-index: 2;
 }
@@ -703,35 +758,7 @@ thead .student-name-col {
     color: var(--green);
 }
 
-.letter-grade-col {
-    text-align: center !important;
-    background: var(--accent) !important;
-    color: #fff !important;
-    min-width: 90px;
-}
-
-.letter-grade-cell {
-    text-align: center;
-    font-family: var(--display);
-    font-weight: 700;
-    font-size: 15px;
-}
-
-.letter-pill {
-    display: inline-block;
-    min-width: 42px;
-    padding: 4px 8px;
-    border-radius: 3px;
-    font-size: 13px;
-    font-weight: 700;
-    text-align: center;
-}
-.letter-pill.grade-high { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-line); }
-.letter-pill.grade-mid  { background: #eef0ff; color: var(--accent); border: 1px solid #c5c9f7; }
-.letter-pill.grade-low  { background: var(--yellow-bg); color: var(--yellow); border: 1px solid var(--yellow-line); }
-.letter-pill.grade-fail { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-line); }
-
-/* ------- SİL BUTONU ------- */
+/* ------- SİL BUTONU (DÇ/PÇ) ------- */
 .delete-student-btn {
     background: var(--red-bg);
     color: var(--red);
@@ -743,252 +770,6 @@ thead .student-name-col {
 
 .delete-student-btn:hover {
     background: #f5ccd3;
-}
-
-/* ------- SON NOT HESAPLAYICI ÖZEL STİLLERİ ------- */
-.sn-meta-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-}
-
-.sn-meta-grid .field-row {
-    margin-bottom: 0;
-}
-
-.sn-toolbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 18px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--line);
-}
-
-.sn-subtabs {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-}
-
-.sn-subtab {
-    background: #fff;
-    color: var(--muted);
-    border: 1px solid var(--line);
-    padding: 10px 15px;
-    font-size: 14px;
-    border-radius: 4px;
-}
-
-.sn-subtab:hover:not(.active) {
-    background: #e6e8f2;
-    color: var(--ink);
-}
-
-.sn-subtab.active {
-    background: var(--nav);
-    color: #fff;
-    border-color: var(--nav);
-}
-
-.sn-toolbar-actions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.sn-panel-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 14px;
-}
-
-.sn-panel-head h3 {
-    margin: 0;
-}
-
-.sn-weight-badge {
-    font: 700 13px/1.2 var(--display);
-    padding: 6px 11px;
-    border-radius: 3px;
-}
-.sn-weight-badge.ok {
-    background: var(--green-bg);
-    color: var(--green);
-    border: 1px solid var(--green-line);
-}
-.sn-weight-badge.warn {
-    background: var(--red-bg);
-    color: var(--red);
-    border: 1px solid var(--red-line);
-}
-
-.sn-weights-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-}
-
-.sn-weight-card {
-    background: #fafbfe;
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    padding: 14px;
-    display: grid;
-    gap: 8px;
-}
-
-.sn-weight-input-wrap {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding-top: 6px;
-    border-top: 1px dashed var(--line);
-}
-
-.sn-weight-input-wrap input {
-    width: 84px;
-    text-align: center;
-    font-weight: 700;
-}
-
-.sn-jury-top-controls {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 16px;
-    flex-wrap: wrap;
-    margin-bottom: 16px;
-}
-
-.sn-mult-field {
-    margin-bottom: 0;
-    max-width: 260px;
-}
-
-.sn-jury-actions-inline {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.sn-jury-chips {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 10px;
-}
-
-.sn-jury-chip {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: #fafbfe;
-    border: 1px solid var(--line);
-    border-left: 3px solid var(--accent);
-    border-radius: 4px;
-    padding: 8px 10px;
-}
-
-.sn-jury-chip-num {
-    font: 700 12px/1 var(--display);
-    color: var(--accent);
-    min-width: 24px;
-}
-
-.sn-jury-chip input {
-    padding: 6px 9px;
-    font-size: 13px;
-}
-
-.sn-jury-remove {
-    background: var(--red-bg);
-    color: var(--red);
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    flex: none;
-    display: grid;
-    place-items: center;
-    border-radius: 3px;
-    font-size: 16px;
-}
-.sn-jury-remove:hover {
-    background: #f5ccd3;
-}
-
-.sn-stats-panel {
-    margin-top: 22px;
-    padding: 20px 24px;
-    background: #fff;
-    border: 1px solid var(--line);
-    border-radius: 5px;
-    box-shadow: var(--shadow);
-}
-
-.sn-stats-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 14px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--line);
-}
-
-.sn-stats-top h3 {
-    font-size: 19px;
-}
-
-.sn-stats-summary {
-    display: flex;
-    gap: 18px;
-    flex-wrap: wrap;
-    font-size: 14px;
-    color: var(--muted);
-}
-
-.sn-stats-summary strong {
-    color: var(--ink);
-    font-family: var(--display);
-}
-
-.sn-grade-dist {
-    display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-    gap: 8px;
-}
-
-.sn-dist-box {
-    background: #fafbfe;
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    padding: 10px 8px;
-    text-align: center;
-}
-
-.sn-dist-box b {
-    display: block;
-    font: 700 14px/1.2 var(--display);
-    color: var(--nav);
-}
-
-.sn-dist-box span {
-    display: block;
-    font: 700 22px/1.2 var(--display);
-    color: var(--accent);
-    margin-top: 4px;
-    font-variant-numeric: tabular-nums;
-}
-
-.sn-dist-box.fail span {
-    color: var(--red);
 }
 
 /* ------- SINIF BAŞARI İSTATİSTİKLERİ (DÇ/PÇ) ------- */
@@ -1146,6 +927,383 @@ body.cheat-mode .master-fill-section.has-data {
     color: #783b14;
 }
 
+/* =========================================================================
+   EXCEL GÖRÜNÜMLÜ SON NOT HESAPLAYICI
+   ========================================================================= */
+.xl-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 14px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow);
+}
+
+.xl-toolbar-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.xl-toolbar input[type="text"] {
+    width: 210px;
+    padding: 8px 10px;
+    font-size: 13.5px;
+}
+
+.xl-toolbar button {
+    padding: 8px 12px;
+    font-size: 13px;
+}
+
+.xl-workbook {
+    background: #fff;
+    border: 1px solid #b4bcc8;
+    border-radius: 4px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+}
+
+.xl-sheet-wrap {
+    overflow-x: auto;
+    background: #fff;
+}
+
+.xl-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: Calibri, 'DM Sans', Arial, sans-serif;
+    font-size: 13.5px;
+    color: #000;
+    table-layout: auto;
+}
+
+.xl-table th,
+.xl-table td {
+    border: 1px solid #8c8c8c;
+    padding: 6px 8px;
+    vertical-align: middle;
+    white-space: normal;
+    line-height: 1.3;
+    background: #fff;
+    color: #000;
+}
+
+.xl-table tbody tr.xl-student-row:hover td {
+    background: #f5f8ff;
+}
+
+/* Excel Birebir Hücre Renkleri */
+.xl-yellow { background: #ffff00 !important; color: #000 !important; font-weight: 700; }
+.xl-gray   { background: #f2f2f2 !important; color: #000 !important; font-weight: 700; text-align: center; }
+.xl-green  { background: #c1f1c8 !important; color: #000 !important; font-weight: 700; }
+.xl-red    { background: #c00000 !important; color: #fff !important; font-weight: 700; }
+.xl-blue   { background: #dbe9f7 !important; color: #000 !important; font-weight: 700; }
+.xl-cyan   { background: #c0e4f5 !important; color: #000 !important; font-weight: 500; }
+.xl-peach  { background: #fae2d5 !important; color: #000 !important; font-weight: 700; text-align: center; }
+.xl-pink   { background: #f1ceee !important; color: #000 !important; font-weight: 700; text-align: center; }
+.xl-dark   { background: #3a3a3a !important; color: #fff !important; font-weight: 700; }
+
+/* Hücre içi şeffaf Excel inputları */
+.xl-cell-input,
+.xl-cell-textarea {
+    width: 100%;
+    border: 1px solid transparent;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    padding: 3px 5px;
+    border-radius: 2px;
+    resize: none;
+}
+
+.xl-cell-input:hover,
+.xl-cell-textarea:hover {
+    border-color: rgba(0, 0, 0, 0.25);
+}
+
+.xl-dark .xl-cell-input:hover {
+    border-color: rgba(255, 255, 255, 0.4);
+}
+
+.xl-cell-input:focus,
+.xl-cell-textarea:focus {
+    background: rgba(255, 255, 255, 0.94);
+    color: #000;
+    border-color: #217346;
+    outline: 2px solid #21734644;
+}
+
+.xl-weight-big {
+    font-size: 24px !important;
+    font-weight: 700 !important;
+    text-align: center;
+    padding: 4px !important;
+}
+
+.xl-jury-count-big {
+    font-size: 32px !important;
+    font-weight: 700 !important;
+    text-align: center;
+    line-height: 1;
+}
+
+.xl-mult-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+    font-size: 11px;
+    color: #e4e7f0;
+}
+
+.xl-mult-inline input {
+    width: 58px !important;
+    padding: 2px 4px !important;
+    font-size: 11.5px !important;
+    font-weight: 700;
+    text-align: center;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    color: #fff;
+    border-radius: 2px;
+}
+
+.xl-mult-inline input:focus {
+    background: #fff;
+    color: #000;
+    outline: 2px solid #21734688;
+}
+
+.xl-num-input {
+    width: 68px !important;
+    text-align: center;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    border: 1px solid transparent !important;
+    background: transparent !important;
+    padding: 4px !important;
+}
+
+.xl-num-input:hover {
+    border-color: #b4bcc8 !important;
+}
+
+.xl-num-input:focus {
+    background: #fff !important;
+    border-color: #217346 !important;
+    outline: 2px solid #21734644 !important;
+}
+
+.xl-total-cell {
+    text-align: center;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    background: #fff8f4 !important;
+}
+
+.xl-letter-cell {
+    text-align: center;
+    font-weight: 700;
+    background: #fdf4fc !important;
+}
+
+.xl-name-cell {
+    min-width: 195px;
+    font-weight: 600;
+    white-space: nowrap;
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: #fff !important;
+}
+
+.xl-table tbody tr.xl-student-row:hover td.xl-name-cell {
+    background: #f5f8ff !important;
+}
+
+.xl-sign-cell {
+    vertical-align: top !important;
+    min-width: 170px;
+    font-size: 12.5px;
+}
+
+.xl-del-btn {
+    background: transparent;
+    color: #c00000;
+    border: 1px solid #e3a7ad;
+    padding: 2px 7px;
+    font-size: 11px;
+    border-radius: 2px;
+}
+.xl-del-btn:hover {
+    background: #fae1e5;
+}
+
+.xl-jury-head-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 122px;
+}
+
+.xl-jury-head-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10.5px;
+    opacity: 0.85;
+}
+
+.xl-jury-del {
+    background: rgba(192, 0, 0, 0.12);
+    color: #c00000;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border-radius: 2px;
+    font-size: 13px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+}
+.xl-jury-del:hover {
+    background: #c00000;
+    color: #fff;
+}
+
+/* Excel Alt Sekme Çubuğu */
+.xl-sheet-tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px 0;
+    background: #e6e8ec;
+    border-top: 1px solid #b4bcc8;
+    overflow-x: auto;
+}
+
+.xl-sheet-tab {
+    background: #d9dce2;
+    color: #333;
+    border: 1px solid #b4bcc8;
+    border-bottom: 0;
+    border-radius: 4px 4px 0 0;
+    padding: 8px 16px;
+    font-family: Calibri, 'DM Sans', sans-serif;
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.xl-sheet-tab:hover:not(.active) {
+    background: #eef0f4;
+}
+
+.xl-sheet-tab.active {
+    background: #fff;
+    color: #217346;
+    border-top: 3px solid #217346;
+    margin-bottom: -1px;
+    padding-bottom: 9px;
+}
+
+.xl-status-pill {
+    margin-left: auto;
+    margin-bottom: 5px;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 3px;
+    white-space: nowrap;
+}
+.xl-status-pill.ok {
+    background: #dff0e4;
+    color: #17744e;
+    border: 1px solid #adcfb8;
+}
+.xl-status-pill.warn {
+    background: #fae1e5;
+    color: #a52036;
+    border: 1px solid #e3a7ad;
+}
+
+/* ------- ÖZET HARF NOTU DAĞILIMI ------- */
+.sn-stats-panel {
+    margin-top: 22px;
+    padding: 20px 24px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    box-shadow: var(--shadow);
+}
+
+.sn-stats-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.sn-stats-top h3 {
+    font-size: 19px;
+}
+
+.sn-stats-summary {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.sn-stats-summary strong {
+    color: var(--ink);
+    font-family: var(--display);
+}
+
+.sn-grade-dist {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.sn-dist-box {
+    background: #fafbfe;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 10px 8px;
+    text-align: center;
+}
+
+.sn-dist-box b {
+    display: block;
+    font: 700 14px/1.2 var(--display);
+    color: var(--nav);
+}
+
+.sn-dist-box span {
+    display: block;
+    font: 700 22px/1.2 var(--display);
+    color: var(--accent);
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+}
+
+.sn-dist-box.fail span {
+    color: var(--red);
+}
+
 /* ------- KAYDET / YÜKLE OVERLAY ------- */
 .slot-overlay {
     display: none;
@@ -1293,31 +1451,60 @@ body.cheat-mode .master-fill-section.has-data {
 /* ------- RESPONSIVE ------- */
 @media (max-width: 980px) {
     .top-grid,
-    .names-grid,
-    .sn-weights-grid {
+    .names-grid {
         grid-template-columns: 1fr;
-    }
-    .sn-meta-grid {
-        grid-template-columns: 1fr 1fr;
     }
     .sn-grade-dist {
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }
 
-@media (max-width: 680px) {
-    .tool-switcher {
-        grid-template-columns: 1fr;
+@media (max-width: 780px) {
+    .app-topbar-inner {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        padding: 10px 14px;
     }
+    .app-brand {
+        border-right: 0;
+        padding-right: 0;
+        padding-bottom: 8px;
+        border-bottom: 1px solid #303452;
+        justify-content: space-between;
+    }
+    .app-brand-word {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+    }
+    .app-brand-word small {
+        margin-top: 0;
+    }
+    .tool-tab {
+        padding: 9px 11px;
+        gap: 9px;
+    }
+    .tool-tab-num {
+        width: 28px;
+        height: 28px;
+        font-size: 12px;
+    }
+    .tool-tab-text b {
+        font-size: 14px;
+    }
+    .tool-tab-text small {
+        display: none;
+    }
+}
+
+@media (max-width: 680px) {
     .top {
         flex-direction: column;
         align-items: flex-start;
     }
     .top::after {
         display: none;
-    }
-    .sn-meta-grid {
-        grid-template-columns: 1fr;
     }
     .student-input-row {
         flex-wrap: wrap;
@@ -1338,6 +1525,9 @@ body.cheat-mode .master-fill-section.has-data {
     }
     #exportExcelButton,
     #sn-export-excel-btn {
+        width: 100%;
+    }
+    .xl-toolbar input[type="text"] {
         width: 100%;
     }
 }
