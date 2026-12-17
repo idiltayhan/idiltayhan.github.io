@@ -18,42 +18,55 @@
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <script>
     if (typeof XLSX === 'undefined') {
-        document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.19.3/xlsx.full.min.js"><\\/script>');
+        document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.19.3/xlsx.full.min.js"><\/script>');
     }
     if (typeof XLSX === 'undefined') {
-        document.write('<script src="xlsx.full.min.js"><\\/script>');
+        document.write('<script src="xlsx.full.min.js"><\/script>');
     }
     </script>
 </head>
 <body>
+    <!-- =====================================================================
+         ÜST SEVİYE ANA MENÜ (EN ÜST HİYERARŞİ: 2 ARAÇ SEÇİCİ)
+         ===================================================================== -->
+    <header class="app-topbar">
+        <div class="app-topbar-inner">
+            <div class="app-brand">
+                <div class="app-brand-word">
+                    <b>GİT<span class="app-brand-dot">.</span></b>
+                    <small>Not Araçları</small>
+                </div>
+            </div>
+
+            <nav class="tool-switcher" aria-label="Araç seçimi">
+                <button type="button" class="tool-tab active" data-tool="dcpc" aria-pressed="true">
+                    <span class="tool-tab-num">01</span>
+                    <span class="tool-tab-text">
+                        <b>DÇ / PÇ Hesaplayıcı</b>
+                        <small>Proje kriterleri ve DÇ / PÇ analizi</small>
+                    </span>
+                </button>
+                <button type="button" class="tool-tab" data-tool="sonnot" aria-pressed="false">
+                    <span class="tool-tab-num">02</span>
+                    <span class="tool-tab-text">
+                        <b>Son Not Hesaplayıcı</b>
+                        <small>Ara değ. birleştirme ve ağırlıklı jüri</small>
+                    </span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
     <div class="container">
-        <!-- GİT ÜST BANT -->
-        <header class="top">
+        <!-- ALT SEVİYE AKTİF ARAÇ BAŞLIĞI -->
+        <section class="top" aria-live="polite">
             <div>
-                <div class="eyebrow">TOBB ETÜ • Görsel İletişim Tasarımı</div>
+                <div class="eyebrow" id="heroEyebrow">TOBB ETÜ • Görsel İletişim Tasarımı • Araç 01</div>
                 <h1 id="heroTitle">DÇ / PÇ Hesaplayıcı</h1>
                 <p id="heroSubtitle" class="subtitle">DÇ / PÇ eşleştirmeli proje değerlendirme, sınıf başarı analizi ve Excel raporlama aracı.</p>
             </div>
             <span class="pill">Yerel depolama</span>
-        </header>
-
-        <!-- ANA ARAÇ SEÇİCİ (2 TOOL) -->
-        <nav class="tool-switcher" aria-label="Araç seçimi">
-            <button type="button" class="tool-tab active" data-tool="dcpc" aria-pressed="true">
-                <span class="tool-tab-num">01</span>
-                <span class="tool-tab-text">
-                    <b>DÇ / PÇ Hesaplayıcı</b>
-                    <small>Proje kriterleri ve DÇ / PÇ başarı analizi</small>
-                </span>
-            </button>
-            <button type="button" class="tool-tab" data-tool="sonnot" aria-pressed="false">
-                <span class="tool-tab-num">02</span>
-                <span class="tool-tab-text">
-                    <b>Son Not Hesaplayıcı</b>
-                    <small>Ara değerlendirme birleştirme ve ağırlıklı jüri Excel'i</small>
-                </span>
-            </button>
-        </nav>
+        </section>
 
         <!-- Site açıklaması -->
         <p class="site-disclaimer">
@@ -177,7 +190,7 @@
                     <div id="projectNamesContainer"></div>
                     <div id="criteriaNamesContainer"></div>
                 </div>
-                <button id="saveNamesButton">İsimleri Kaydet & Tabloyu Güncelle</button>
+                <button id="saveNamesButton">İsimleri Kaydet &amp; Tabloyu Güncelle</button>
             </section>
 
             <!-- ÖĞRENCİ -->
@@ -233,139 +246,53 @@
         </div>
 
         <!-- =================================================================
-             TOOL 2: SON NOT HESAPLAYICI (ARA DEĞ. BİRLEŞTİRME + AĞIRLIKLI JÜRİ)
+             TOOL 2: SON NOT HESAPLAYICI (EXCEL GÖRÜNÜMLÜ ARAYÜZ)
              ================================================================= -->
         <div id="tool-sonnot" class="tool-view" hidden>
-            <!-- DERS & FORM BİLGİLERİ -->
-            <section class="panel sn-meta-panel">
-                <h3>Ders ve Form Bilgileri</h3>
-                <div class="sn-meta-grid">
-                    <div class="field-row">
-                        <label for="sn-term">Dönem</label>
-                        <input id="sn-term" type="text" placeholder="Örn: 2025 - 2026 YILI BAHAR DÖNEMİ" />
-                    </div>
-                    <div class="field-row">
-                        <label for="sn-course">Ders Kodu ve Adı</label>
-                        <input id="sn-course" type="text" placeholder="Örn: STÜDYO III GRT 321" />
-                    </div>
-                    <div class="field-row">
-                        <label for="sn-instructor">Ders Yürütücüsü</label>
-                        <input id="sn-instructor" type="text" placeholder="Örn: Öğr. Gör. İdil Özdemir" />
-                    </div>
-                    <div class="field-row">
-                        <label for="sn-date">Tarih</label>
-                        <input id="sn-date" type="text" placeholder="Örn: 18 NİSAN 2026" />
-                    </div>
-                </div>
-            </section>
-
-            <!-- ÖĞRENCİ YÖNETİMİ (ORTAK) -->
-            <section class="panel sn-student-panel">
-                <h2>Öğrenci Listesi</h2>
-                <div class="student-input-row">
-                    <input id="sn-student-input" type="text" placeholder="Öğrenci Adı Soyadı" />
-                    <button type="button" id="sn-add-student">+ Öğrenci Ekle</button>
-                    <button type="button" id="sn-sort-students" class="btn-secondary">A-Z Sırala</button>
-                </div>
-
-                <div class="csv-import-row">
+            <!-- KOMPAKT EXCEL ARAÇ ÇUBUĞU -->
+            <div class="xl-toolbar">
+                <div class="xl-toolbar-group">
+                    <input id="sn-student-input" type="text" placeholder="Öğrenci Adı Soyadı..." />
+                    <button type="button" id="sn-add-student">+ Ekle</button>
+                    <button type="button" id="sn-sort-students" class="btn-secondary">A-Z</button>
                     <input id="sn-csv-input" type="file" accept=".csv" style="display:none;" />
-                    <button type="button" id="sn-csv-btn" class="btn-dark">CSV'den Öğrenci Yükle</button>
-                    <button type="button" id="sn-pull-dcpc-btn" class="btn-secondary">DÇ / PÇ'den Öğrencileri Çek</button>
-                    <span class="csv-hint">Eklenen öğrenciler hem Ara Değerlendirme hem de Jüri sekmesinde ortak kullanılır.</span>
+                    <button type="button" id="sn-csv-btn" class="btn-dark">CSV Yükle</button>
+                    <button type="button" id="sn-pull-dcpc-btn" class="btn-secondary">DÇ/PÇ'den Çek</button>
                 </div>
-            </section>
+                <div class="xl-toolbar-group">
+                    <button type="button" id="sn-add-jury-btn" class="btn-secondary" hidden>+ Hoca Sütunu</button>
+                    <button type="button" id="sn-transfer-final-btn" class="btn-lime" hidden>Jüriyi Finale Aktar</button>
+                    <button type="button" id="sn-clear-btn" class="btn-danger">Temizle</button>
+                    <button type="button" id="sn-export-excel-btn" class="btn-green">Excel İndir (.xlsx)</button>
+                </div>
+            </div>
 
-            <!-- ALT SEKME SEÇİCİ + EXPORT ÇUBUĞU -->
-            <div class="sn-toolbar">
-                <div class="sn-subtabs" role="tablist">
-                    <button type="button" class="sn-subtab active" data-subtab="merge" role="tab" aria-selected="true">
-                        1 · Ara Değ. ve Final Birleştirme
+            <!-- EXCEL ÇALIŞMA KİTABI ÇERÇEVESİ -->
+            <div class="xl-workbook">
+                <!-- SEKME 1: ARA DEĞ. VE FİNAL BİRLEŞTİRME -->
+                <div id="sn-pane-merge" class="sn-pane active">
+                    <div id="sn-merge-table-wrap" class="xl-sheet-wrap"></div>
+                </div>
+
+                <!-- SEKME 2: AĞIRLIKLI HOCA JURİ DEĞ. -->
+                <div id="sn-pane-jury" class="sn-pane" hidden>
+                    <div id="sn-jury-table-wrap" class="xl-sheet-wrap"></div>
+                </div>
+
+                <!-- EXCEL ALT SEKME ÇUBUĞU -->
+                <div class="xl-sheet-tabs" role="tablist">
+                    <button type="button" class="xl-sheet-tab active" data-subtab="merge" role="tab" aria-selected="true">
+                        ARA DEĞ. VE FİNAL BİRLEŞTİRME
                     </button>
-                    <button type="button" class="sn-subtab" data-subtab="jury" role="tab" aria-selected="false">
-                        2 · Ağırlıklı Hoca Jüri Değ.
+                    <button type="button" class="xl-sheet-tab" data-subtab="jury" role="tab" aria-selected="false">
+                        AĞIRLIKLI HOCA JURİ DEĞ.
                     </button>
-                </div>
-                <div class="sn-toolbar-actions">
-                    <button type="button" id="sn-clear-btn" class="btn-danger">Listeyi Temizle</button>
-                    <button type="button" id="sn-export-excel-btn" class="btn-green">Son Not Excel'ini İndir (3 Sekme)</button>
+                    <span id="sn-weight-badge" class="xl-status-pill ok">Ağırlık Toplamı: %100</span>
                 </div>
             </div>
 
-            <!-- ALT SEKME 1: ARA DEĞERLENDİRME VE FİNAL BİRLEŞTİRME -->
-            <div id="sn-pane-merge" class="sn-pane active">
-                <section class="panel sn-weights-panel">
-                    <div class="sn-panel-head">
-                        <h3>Ağırlık Yüzdeleri ve Sütun Başlıkları</h3>
-                        <span id="sn-weight-badge" class="sn-weight-badge ok">Toplam: %100</span>
-                    </div>
-                    <div class="sn-weights-grid">
-                        <div class="sn-weight-card">
-                            <label for="sn-label-1">1. Sütun Başlığı</label>
-                            <input id="sn-label-1" type="text" value="ARA DEĞERLENDİRME NOTU 1 - SUNUM TESLİMİ" />
-                            <div class="sn-weight-input-wrap">
-                                <label for="sn-w-1">Ağırlık (%)</label>
-                                <input id="sn-w-1" type="number" min="0" max="100" value="30" />
-                            </div>
-                        </div>
-                        <div class="sn-weight-card">
-                            <label for="sn-label-2">2. Sütun Başlığı</label>
-                            <input id="sn-label-2" type="text" value="ARA DEĞERLENDİRME NOTU 2 - SUNUM TESLİMİ" />
-                            <div class="sn-weight-input-wrap">
-                                <label for="sn-w-2">Ağırlık (%)</label>
-                                <input id="sn-w-2" type="number" min="0" max="100" value="30" />
-                            </div>
-                        </div>
-                        <div class="sn-weight-card">
-                            <label for="sn-label-3">3. Sütun Başlığı</label>
-                            <input id="sn-label-3" type="text" value="FİNAL DEĞERLENDİRME YA DA FİNAL JÜRİ NOTU" />
-                            <div class="sn-weight-input-wrap">
-                                <label for="sn-w-3">Ağırlık (%)</label>
-                                <input id="sn-w-3" type="number" min="0" max="100" value="40" />
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                <div class="table-section-head">
-                    <h2>Son Puan ve Harf Notu Tablosu</h2>
-                </div>
-                <div id="sn-merge-table-wrap" class="table-panel"></div>
-
-                <!-- Harf Notu Dağılımı Özeti -->
-                <section id="sn-merge-stats" class="sn-stats-panel"></section>
-            </div>
-
-            <!-- ALT SEKME 2: AĞIRLIKLI HOCA JÜRİ DEĞERLENDİRMESİ -->
-            <div id="sn-pane-jury" class="sn-pane" hidden>
-                <section class="panel sn-jury-config-panel">
-                    <div class="sn-panel-head">
-                        <h3>Jüri Üyeleri ve Ağırlık Ayarı</h3>
-                        <span id="sn-jury-count-badge" class="sn-weight-badge ok">Toplam 6 Hoca (Yürütücü dahil)</span>
-                    </div>
-
-                    <div class="sn-jury-top-controls">
-                        <div class="field-row sn-mult-field">
-                            <label for="sn-instructor-mult">Ders Yürütücüsü Ağırlık Çarpanı</label>
-                            <input id="sn-instructor-mult" type="number" step="0.05" min="1" max="3" value="1.25" />
-                        </div>
-                        <div class="sn-jury-actions-inline">
-                            <button type="button" id="sn-add-jury-btn">+ Katılımcı Hoca Ekle</button>
-                            <button type="button" id="sn-transfer-final-btn" class="btn-lime">Jüri Notlarını Final Sütununa Aktar</button>
-                        </div>
-                    </div>
-
-                    <div id="sn-jury-list" class="sn-jury-chips"></div>
-                </section>
-
-                <div class="table-section-head">
-                    <h2>Final Jüri Ağırlıklı Değerlendirme Tablosu</h2>
-                </div>
-                <div id="sn-jury-table-wrap" class="table-panel"></div>
-
-                <!-- Jüri Harf Notu Özeti -->
-                <section id="sn-jury-stats" class="sn-stats-panel"></section>
-            </div>
+            <!-- ÖZET HARF NOTU DAĞILIMI -->
+            <section id="sn-active-stats" class="sn-stats-panel"></section>
         </div>
 
         <footer class="site-footer">© İdil Özdemir • TOBB ETÜ Görsel İletişim Tasarımı</footer>
@@ -386,9 +313,9 @@
         </div>
     </div>
 
-    <!-- Mevcut DÇ/PÇ JS (değişmedi) -->
+    <!-- Mevcut DÇ/PÇ JS -->
     <script src="script.js"></script>
-    <!-- Yeni Araç Seçici + Son Not Hesaplayıcı JS -->
+    <!-- Araç Seçici + Excel Görünümlü Son Not Hesaplayıcı JS -->
     <script src="son-not.js"></script>
 </body>
 </html>
