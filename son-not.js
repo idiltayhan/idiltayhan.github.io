@@ -1,12 +1,12 @@
 /* --------------------------------------------------------
-   GİT • Araç Seçici & Son Not Hesaplayıcı
-   (Ara Değ. Birleştirme + Ağırlıklı Hoca Jüri Değ. + 3 Sekmeli Excel)
+   GİT • Araç Seçici & Excel Görünümlü Son Not Hesaplayıcı
    -------------------------------------------------------- */
 document.addEventListener('DOMContentLoaded', () => {
     const STORAGE_KEY = 'git_son_not_v1';
     const MAX_JURY = 12;
 
     /* === ANA ARAÇ SEÇİCİ (DÇ/PÇ vs SON NOT) === */
+    const heroEyebrow = document.getElementById('heroEyebrow');
     const heroTitle = document.getElementById('heroTitle');
     const heroSubtitle = document.getElementById('heroSubtitle');
     const toolTabs = document.querySelectorAll('.tool-tab');
@@ -17,12 +17,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const heroMeta = {
         dcpc: {
+            eyebrow: 'TOBB ETÜ • Görsel İletişim Tasarımı • Araç 01',
             title: 'DÇ / PÇ Hesaplayıcı',
             subtitle: 'DÇ / PÇ eşleştirmeli proje değerlendirme, sınıf başarı analizi ve Excel raporlama aracı.'
         },
         sonnot: {
+            eyebrow: 'TOBB ETÜ • Görsel İletişim Tasarımı • Araç 02',
             title: 'Son Not Hesaplayıcı',
-            subtitle: 'Ara değerlendirme birleştirme, 1.25x ağırlıklı hoca jüri hesabı ve 3 sekmeli resmî Excel dışa aktarımı.'
+            subtitle: 'TOBB ETÜ GİT resmî Excel formatında ara değerlendirme birleştirme ve ağırlıklı hoca jüri değerlendirmesi.'
         }
     };
 
@@ -35,15 +37,20 @@ document.addEventListener('DOMContentLoaded', () => {
         Object.entries(toolViews).forEach(([key, el]) => {
             el.hidden = key !== tool;
         });
+        if (heroEyebrow) heroEyebrow.textContent = heroMeta[tool].eyebrow;
         heroTitle.textContent = heroMeta[tool].title;
         heroSubtitle.textContent = heroMeta[tool].subtitle;
+        if (tool === 'sonnot') {
+            renderAll();
+        }
+        window.scrollTo({ top: 0, behavior: 'instant' });
     }
 
     toolTabs.forEach(btn => {
         btn.addEventListener('click', () => switchMainTool(btn.dataset.tool));
     });
 
-    /* === SON NOT HESAPLAYICI STATE === */
+    /* === STATE === */
     const todayStr = new Date().toLocaleDateString('tr-TR', {
         day: 'numeric',
         month: 'long',
@@ -52,22 +59,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const defaultState = () => ({
         term: '2025 - 2026 YILI BAHAR DÖNEMİ',
-        course: 'GİT 321',
-        instructor: '',
+        course: 'GİT 321 DERSİ',
+        instructor: 'Öğr. Gör. İdil Özdemir',
         date: todayStr,
         labels: [
-            'ARA DEĞERLENDİRME NOTU 1 - SUNUM TESLİMİ',
-            'ARA DEĞERLENDİRME NOTU 2 - SUNUM TESLİMİ',
-            'FİNAL DEĞERLENDİRME YA DA FİNAL JÜRİ NOTU'
+            'ARA DEĞERLENDİRME NOTU 1\nSUNUM TESLİMİ',
+            'ARA DEĞERLENDİRME NOTU 2\nSUNUM TESLİMİ',
+            'FİNAL DEĞERLENDİRME YA DA FİNAL JURİ NOTU'
         ],
         weights: [30, 30, 40],
         instructorMult: 1.25,
         juryMembers: [
-            'KATILIMCI HOCA 1',
-            'KATILIMCI HOCA 2',
-            'KATILIMCI HOCA 3',
-            'KATILIMCI HOCA 4',
-            'KATILIMCI HOCA 5'
+            'KATILIMCI HOCA 1 - Prof. Dr. Z. İnci Karabacak',
+            'KATILIMCI HOCA 2 - Öğr. Gör. Zeynep Dağlı Curalı',
+            'KATILIMCI HOCA 3 - Dr. Öğr. Üyesi Ersin Ertan',
+            'KATILIMCI HOCA 4 - Dr. Öğr. Üyesi Suna Aydın ALTAY',
+            'KATILIMCI HOCA 5 - Dr. Emre Mutlu'
         ],
         students: []
     });
@@ -84,58 +91,35 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     let state = loadState();
+    let activeSubtab = 'merge';
 
     function saveState() {
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch {
-            // depolama kapalıysa sessiz geç
-        }
+        } catch {}
     }
 
-    /* === DOM REFERANSLARI === */
-    const termInput = document.getElementById('sn-term');
-    const courseInput = document.getElementById('sn-course');
-    const instructorInput = document.getElementById('sn-instructor');
-    const dateInput = document.getElementById('sn-date');
-
+    /* === DOM === */
     const studentInput = document.getElementById('sn-student-input');
     const addStudentBtn = document.getElementById('sn-add-student');
     const sortStudentsBtn = document.getElementById('sn-sort-students');
     const csvInput = document.getElementById('sn-csv-input');
     const csvBtn = document.getElementById('sn-csv-btn');
     const pullDcpcBtn = document.getElementById('sn-pull-dcpc-btn');
+    const addJuryBtn = document.getElementById('sn-add-jury-btn');
+    const transferFinalBtn = document.getElementById('sn-transfer-final-btn');
     const clearBtn = document.getElementById('sn-clear-btn');
     const exportExcelBtn = document.getElementById('sn-export-excel-btn');
 
-    const subtabs = document.querySelectorAll('.sn-subtab');
+    const subtabs = document.querySelectorAll('.xl-sheet-tab');
     const panes = {
         merge: document.getElementById('sn-pane-merge'),
         jury: document.getElementById('sn-pane-jury')
     };
-
-    const labelInputs = [
-        document.getElementById('sn-label-1'),
-        document.getElementById('sn-label-2'),
-        document.getElementById('sn-label-3')
-    ];
-    const weightInputs = [
-        document.getElementById('sn-w-1'),
-        document.getElementById('sn-w-2'),
-        document.getElementById('sn-w-3')
-    ];
     const weightBadge = document.getElementById('sn-weight-badge');
-
-    const multInput = document.getElementById('sn-instructor-mult');
-    const juryCountBadge = document.getElementById('sn-jury-count-badge');
-    const addJuryBtn = document.getElementById('sn-add-jury-btn');
-    const transferFinalBtn = document.getElementById('sn-transfer-final-btn');
-    const juryListDiv = document.getElementById('sn-jury-list');
-
     const mergeTableWrap = document.getElementById('sn-merge-table-wrap');
     const juryTableWrap = document.getElementById('sn-jury-table-wrap');
-    const mergeStatsDiv = document.getElementById('sn-merge-stats');
-    const juryStatsDiv = document.getElementById('sn-jury-stats');
+    const activeStatsDiv = document.getElementById('sn-active-stats');
 
     /* === YARDIMCILAR === */
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
@@ -158,13 +142,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (score >= 65) return 'DC';
         if (score >= 60) return 'DD';
         return 'FF';
-    }
-
-    function letterClass(letter) {
-        if (letter === 'AA' || letter === 'BA') return 'grade-high';
-        if (letter === 'BB' || letter === 'CB' || letter === 'CC') return 'grade-mid';
-        if (letter === 'DC' || letter === 'DD') return 'grade-low';
-        return 'grade-fail';
     }
 
     function calcMergeTotal(st) {
@@ -215,75 +192,38 @@ document.addEventListener('DOMContentLoaded', () => {
         return result;
     }
 
+    function updateStatusBadge() {
+        if (activeSubtab === 'merge') {
+            const sum = state.weights.reduce((a, b) => a + b, 0);
+            weightBadge.textContent = sum === 100
+                ? 'Ağırlık Toplamı: %100'
+                : `Ağırlık Toplamı: %${sum} (100 olmalı)`;
+            weightBadge.className = 'xl-status-pill ' + (sum === 100 ? 'ok' : 'warn');
+        } else {
+            weightBadge.textContent = `Katılımcı: ${1 + state.juryMembers.length} Hoca (Yürütücü ${state.instructorMult}x)`;
+            weightBadge.className = 'xl-status-pill ok';
+        }
+    }
+
     /* === ALT SEKME GEÇİŞİ === */
     subtabs.forEach(btn => {
         btn.addEventListener('click', () => {
-            const target = btn.dataset.subtab;
+            activeSubtab = btn.dataset.subtab;
             subtabs.forEach(b => {
-                const active = b.dataset.subtab === target;
+                const active = b.dataset.subtab === activeSubtab;
                 b.classList.toggle('active', active);
                 b.setAttribute('aria-selected', String(active));
             });
             Object.entries(panes).forEach(([k, el]) => {
-                el.hidden = k !== target;
+                el.hidden = k !== activeSubtab;
             });
+            addJuryBtn.hidden = activeSubtab !== 'jury';
+            transferFinalBtn.hidden = activeSubtab !== 'jury';
+            if (activeSubtab === 'merge') renderMergeTable();
+            else renderJuryTable();
+            updateStatusBadge();
+            renderActiveStats();
         });
-    });
-
-    /* === META & AĞIRLIK BAĞLANTILARI === */
-    function syncInputsFromState() {
-        termInput.value = state.term;
-        courseInput.value = state.course;
-        instructorInput.value = state.instructor;
-        dateInput.value = state.date;
-        for (let i = 0; i < 3; i++) {
-            labelInputs[i].value = state.labels[i];
-            weightInputs[i].value = state.weights[i];
-        }
-        multInput.value = state.instructorMult;
-        updateWeightBadge();
-    }
-
-    function updateWeightBadge() {
-        const sum = state.weights.reduce((a, b) => a + b, 0);
-        weightBadge.textContent = sum === 100
-            ? 'Toplam: %100'
-            : `Toplam: %${sum} (100 olmalı)`;
-        weightBadge.className = 'sn-weight-badge ' + (sum === 100 ? 'ok' : 'warn');
-    }
-
-    termInput.addEventListener('input', () => { state.term = termInput.value; saveState(); });
-    courseInput.addEventListener('input', () => { state.course = courseInput.value; saveState(); });
-    instructorInput.addEventListener('input', () => {
-        state.instructor = instructorInput.value;
-        saveState();
-        renderJuryTable();
-    });
-    dateInput.addEventListener('input', () => { state.date = dateInput.value; saveState(); });
-
-    labelInputs.forEach((inp, i) => {
-        inp.addEventListener('input', () => {
-            state.labels[i] = inp.value;
-            saveState();
-            renderMergeTable();
-        });
-    });
-
-    weightInputs.forEach((inp, i) => {
-        inp.addEventListener('input', () => {
-            const v = parseFloat(inp.value);
-            state.weights[i] = isNaN(v) || v < 0 ? 0 : v;
-            updateWeightBadge();
-            saveState();
-            renderMergeTable();
-        });
-    });
-
-    multInput.addEventListener('input', () => {
-        const v = parseFloat(multInput.value);
-        state.instructorMult = isNaN(v) || v <= 0 ? 1 : v;
-        saveState();
-        renderJuryTable();
     });
 
     /* === ÖĞRENCİ İŞLEMLERİ === */
@@ -366,12 +306,10 @@ document.addEventListener('DOMContentLoaded', () => {
             state.students.push(createStudent(name, no));
             added++;
         });
-        // Ayrıca DÇ/PÇ'deki ders kodu ve hoca adını boşsa aktar
         const dcpcCourse = document.getElementById('courseCode')?.value.trim();
         const dcpcInstr = document.getElementById('instructorName')?.value.trim();
-        if (dcpcCourse && !state.course) state.course = dcpcCourse;
-        if (dcpcInstr && !state.instructor) state.instructor = dcpcInstr;
-        syncInputsFromState();
+        if (dcpcCourse) state.course = dcpcCourse;
+        if (dcpcInstr) state.instructor = dcpcInstr;
         saveState();
         renderAll();
         alert(added > 0 ? `${added} öğrenci DÇ / PÇ tablosundan aktarıldı.` : 'Tüm öğrenciler zaten listede.');
@@ -384,53 +322,6 @@ document.addEventListener('DOMContentLoaded', () => {
         renderAll();
     });
 
-    window.snDeleteStudent = id => {
-        if (!confirm('Bu öğrenciyi Son Not listesinden silmek istiyor musunuz?')) return;
-        state.students = state.students.filter(s => s.id !== id);
-        saveState();
-        renderAll();
-    };
-
-    /* === JÜRİ ÜYESİ YÖNETİMİ === */
-    function renderJuryChips() {
-        juryCountBadge.textContent = `Toplam ${1 + state.juryMembers.length} Hoca (Yürütücü dahil)`;
-        juryListDiv.innerHTML = state.juryMembers.map((name, i) => `
-            <div class="sn-jury-chip">
-                <span class="sn-jury-chip-num">#${i + 1}</span>
-                <input type="text" value="${esc(name)}" data-jidx="${i}" placeholder="Katılımcı Hoca ${i + 1}" />
-                <button type="button" class="sn-jury-remove" data-jdel="${i}" title="Hocayı çıkar">&times;</button>
-            </div>
-        `).join('');
-
-        juryListDiv.querySelectorAll('input[data-jidx]').forEach(inp => {
-            inp.addEventListener('input', () => {
-                const idx = +inp.dataset.jidx;
-                state.juryMembers[idx] = inp.value;
-                saveState();
-                const th = document.getElementById(`sn-jth-${idx}`);
-                if (th) th.textContent = inp.value.trim() || `Katılımcı Hoca ${idx + 1}`;
-            });
-        });
-
-        juryListDiv.querySelectorAll('button[data-jdel]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const idx = +btn.dataset.jdel;
-                if (state.juryMembers.length <= 1) {
-                    alert('En az 1 katılımcı hoca bulunmalıdır.');
-                    return;
-                }
-                state.juryMembers.splice(idx, 1);
-                state.students.forEach(st => {
-                    st.jScores.splice(idx, 1);
-                    st.jScores.push(0);
-                });
-                saveState();
-                renderJuryChips();
-                renderJuryTable();
-            });
-        });
-    }
-
     addJuryBtn.addEventListener('click', () => {
         if (state.juryMembers.length >= MAX_JURY) {
             alert(`En fazla ${MAX_JURY} katılımcı hoca eklenebilir.`);
@@ -438,16 +329,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         state.juryMembers.push(`KATILIMCI HOCA ${state.juryMembers.length + 1}`);
         saveState();
-        renderJuryChips();
         renderJuryTable();
+        updateStatusBadge();
     });
 
     transferFinalBtn.addEventListener('click', () => {
-        if (!state.students.length) {
-            alert('Aktarılacak öğrenci yok.');
-            return;
-        }
-        if (!confirm('Jüri sekmesinde hesaplanan toplam puanlar, Birleştirme sekmesindeki Final sütununa aktarılacak. Onaylıyor musunuz?')) return;
+        if (!state.students.length) { alert('Aktarılacak öğrenci yok.'); return; }
+        if (!confirm('Jüri toplam puanları Birleştirme sekmesindeki Final sütununa aktarılsın mı?')) return;
         state.students.forEach(st => {
             const raw = calcJuryTotal(st);
             st.m3 = Math.round(Math.min(100, raw) * 100) / 100;
@@ -457,141 +345,295 @@ document.addEventListener('DOMContentLoaded', () => {
         alert('Jüri puanları Final sütununa aktarıldı.');
     });
 
-    /* === TABLO 1: ARA DEĞ. VE FİNAL BİRLEŞTİRME === */
-    window.snUpdateMerge = (inp, id, field) => {
+    /* === HÜCRE GÜNCELLEME HANDLERLARI === */
+    window.snDeleteStudent = id => {
+        if (!confirm('Bu öğrenciyi silmek istiyor musunuz?')) return;
+        state.students = state.students.filter(s => s.id !== id);
+        saveState();
+        renderAll();
+    };
+
+    window.snSetMeta = (field, val) => {
+        state[field] = val;
+        saveState();
+    };
+
+    window.snSetWeight = (idx, val) => {
+        const n = parseFloat(val);
+        state.weights[idx] = isNaN(n) || n < 0 ? 0 : n;
+        saveState();
+        updateStatusBadge();
+        state.students.forEach(st => {
+            const total = calcMergeTotal(st);
+            const totEl = document.getElementById(`sn-mtot-${st.id}`);
+            const letEl = document.getElementById(`sn-mlet-${st.id}`);
+            if (totEl) totEl.textContent = total.toFixed(1);
+            if (letEl) letEl.textContent = getLetterGrade(total);
+        });
+        renderActiveStats();
+    };
+
+    window.snSetMult = (inp, val, commit) => {
+        const n = parseFloat(val);
+        const safe = isNaN(n) || n < 1 ? 1 : Math.min(n, 3);
+        state.instructorMult = safe;
+        if (commit) inp.value = safe;
+        saveState();
+        updateStatusBadge();
+        state.students.forEach(st => {
+            const total = calcJuryTotal(st);
+            const totEl = document.getElementById(`sn-jtot-${st.id}`);
+            const letEl = document.getElementById(`sn-jlet-${st.id}`);
+            if (totEl) totEl.textContent = total.toFixed(1);
+            if (letEl) letEl.textContent = getLetterGrade(total);
+        });
+        renderActiveStats();
+    };
+
+    window.snSetLabel = (idx, val) => {
+        state.labels[idx] = val;
+        saveState();
+    };
+
+    window.snSetJuryName = (idx, val) => {
+        state.juryMembers[idx] = val;
+        saveState();
+    };
+
+    window.snRemoveJury = idx => {
+        if (state.juryMembers.length <= 1) {
+            alert('En az 1 katılımcı hoca bulunmalıdır.');
+            return;
+        }
+        state.juryMembers.splice(idx, 1);
+        state.students.forEach(st => {
+            st.jScores.splice(idx, 1);
+            st.jScores.push(0);
+        });
+        saveState();
+        renderJuryTable();
+        updateStatusBadge();
+    };
+
+    window.snUpdateMerge = (inp, id, field, commit) => {
         const st = state.students.find(s => s.id === id);
         if (!st) return;
         const v = clampScore(inp.value);
-        inp.value = v;
+        if (commit) inp.value = v;
         st[field] = v;
         saveState();
         const total = calcMergeTotal(st);
-        const letter = getLetterGrade(total);
         const totEl = document.getElementById(`sn-mtot-${id}`);
         const letEl = document.getElementById(`sn-mlet-${id}`);
-        if (totEl) totEl.textContent = total.toFixed(2);
-        if (letEl) letEl.innerHTML = `<span class="letter-pill ${letterClass(letter)}">${letter}</span>`;
-        renderStats(mergeStatsDiv, state.students.map(calcMergeTotal), 'Birleştirme Özeti');
+        if (totEl) totEl.textContent = total.toFixed(1);
+        if (letEl) letEl.textContent = getLetterGrade(total);
+        renderActiveStats();
     };
 
-    function renderMergeTable() {
-        if (!state.students.length) {
-            mergeTableWrap.innerHTML = '<p class="placeholder-text">Henüz öğrenci eklenmedi. Yukarıdan öğrenci ekleyin veya CSV yükleyin.</p>';
-            renderStats(mergeStatsDiv, [], 'Birleştirme Özeti');
-            return;
-        }
-
-        const w = state.weights;
-        let html = `<table>
-            <thead>
-                <tr>
-                    <th class="student-no-col">No</th>
-                    <th class="student-name-col">Öğrenci Adı Soyadı</th>
-                    <th class="project-header">${esc(state.labels[0] || 'Ara Değ. 1')} (%${w[0]})</th>
-                    <th class="project-header">${esc(state.labels[1] || 'Ara Değ. 2')} (%${w[1]})</th>
-                    <th class="project-header">${esc(state.labels[2] || 'Final / Jüri')} (%${w[2]})</th>
-                    <th class="final-grade-col">Toplam</th>
-                    <th class="letter-grade-col">Harf Notu</th>
-                    <th>İşlem</th>
-                </tr>
-            </thead>
-            <tbody>`;
-
-        state.students.forEach(st => {
-            const total = calcMergeTotal(st);
-            const letter = getLetterGrade(total);
-            html += `<tr>
-                <td class="student-no-col">${esc(st.no)}</td>
-                <td class="student-name-col">${esc(st.name)}</td>
-                <td style="text-align:center"><input type="number" min="0" max="100" step="0.5" value="${st.m1}" onchange="snUpdateMerge(this,'${st.id}','m1')" oninput="snUpdateMerge(this,'${st.id}','m1')"></td>
-                <td style="text-align:center"><input type="number" min="0" max="100" step="0.5" value="${st.m2}" onchange="snUpdateMerge(this,'${st.id}','m2')" oninput="snUpdateMerge(this,'${st.id}','m2')"></td>
-                <td style="text-align:center"><input type="number" min="0" max="100" step="0.5" value="${st.m3}" onchange="snUpdateMerge(this,'${st.id}','m3')" oninput="snUpdateMerge(this,'${st.id}','m3')"></td>
-                <td id="sn-mtot-${st.id}" class="final-grade-cell">${total.toFixed(2)}</td>
-                <td id="sn-mlet-${st.id}" class="letter-grade-cell"><span class="letter-pill ${letterClass(letter)}">${letter}</span></td>
-                <td><button type="button" class="delete-student-btn" onclick="snDeleteStudent('${st.id}')">Sil</button></td>
-            </tr>`;
-        });
-
-        html += '</tbody></table>';
-        mergeTableWrap.innerHTML = html;
-        renderStats(mergeStatsDiv, state.students.map(calcMergeTotal), 'Birleştirme Özeti');
-    }
-
-    /* === TABLO 2: AĞIRLIKLI HOCA JÜRİ DEĞ. === */
-    window.snUpdateJury = (inp, id, idx) => {
+    window.snUpdateJury = (inp, id, idx, commit) => {
         const st = state.students.find(s => s.id === id);
         if (!st) return;
         const v = clampScore(inp.value);
-        inp.value = v;
-        if (idx === -1) {
-            st.jInstructor = v;
-        } else {
-            st.jScores[idx] = v;
-        }
+        if (commit) inp.value = v;
+        if (idx === -1) st.jInstructor = v;
+        else st.jScores[idx] = v;
         saveState();
         const total = calcJuryTotal(st);
-        const letter = getLetterGrade(total);
         const totEl = document.getElementById(`sn-jtot-${id}`);
         const letEl = document.getElementById(`sn-jlet-${id}`);
-        if (totEl) totEl.textContent = total.toFixed(2);
-        if (letEl) letEl.innerHTML = `<span class="letter-pill ${letterClass(letter)}">${letter}</span>`;
-        renderStats(juryStatsDiv, state.students.map(calcJuryTotal), 'Jüri Değerlendirme Özeti');
+        if (totEl) totEl.textContent = total.toFixed(1);
+        if (letEl) letEl.textContent = getLetterGrade(total);
+        renderActiveStats();
     };
 
-    function renderJuryTable() {
-        if (!state.students.length) {
-            juryTableWrap.innerHTML = '<p class="placeholder-text">Henüz öğrenci eklenmedi. Yukarıdan öğrenci ekleyin veya CSV yükleyin.</p>';
-            renderStats(juryStatsDiv, [], 'Jüri Değerlendirme Özeti');
-            return;
-        }
-
-        const instrTitle = (state.instructor.trim() || 'Ders Yürütücüsü') + ` (${state.instructorMult}x)`;
-        let html = `<table>
+    /* === SEKME 1 RENDER: ARA DEĞ. VE FİNAL BİRLEŞTİRME === */
+    function renderMergeTable() {
+        let html = `<table class="xl-table">
             <thead>
+                <!-- SATIR 1 -->
                 <tr>
-                    <th class="student-no-col">No</th>
-                    <th class="student-name-col">Öğrenci Adı Soyadı</th>
-                    <th class="project-header">${esc(instrTitle)}</th>`;
-
-        state.juryMembers.forEach((name, i) => {
-            html += `<th id="sn-jth-${i}" class="project-header">${esc(name || `Katılımcı Hoca ${i + 1}`)}</th>`;
-        });
-
-        html += `<th class="final-grade-col">Toplam</th>
-                 <th class="letter-grade-col">Harf Notu</th>
-                 <th>İşlem</th>
+                    <th colspan="4" class="xl-yellow">
+                        TOBB EKONOMİ VE TEKNOLOJİ ÜNİVERSİTESİ - MİMARLIK VE TASARIM FAKÜLTESİ / GÖRSEL İLETİŞİM TASARIMI DEĞERLENDİRME KRİTERİ FORMU
+                    </th>
+                    <th class="xl-gray">SON PUAN NOTLANDIRMASI</th>
+                    <th class="xl-green">
+                        <input class="xl-cell-input" value="${esc(state.term)}" oninput="snSetMeta('term',this.value)" placeholder="Dönem..." />
+                        <input class="xl-cell-input" value="${esc(state.course)}" oninput="snSetMeta('course',this.value)" placeholder="Ders Kodu..." />
+                    </th>
+                    <th class="xl-yellow">
+                        <div style="font-size:11px;opacity:.75">TARİH:</div>
+                        <input class="xl-cell-input" value="${esc(state.date)}" oninput="snSetMeta('date',this.value)" placeholder="Tarih..." />
+                    </th>
+                </tr>
+                <!-- SATIR 2 -->
+                <tr>
+                    <th class="xl-red" style="min-width:225px;font-size:12px">
+                        B ve C SÜTUNUNA ARA DEĞERLENDİRME AĞIRLIK YÜZDESİNİ,<br>D SÜTUNUNA FİNAL TESLİM / JÜRİ AĞIRLIK YÜZDESİNİ YAZINIZ!
+                    </th>
+                    <th class="xl-blue">
+                        <input type="number" min="0" max="100" class="xl-cell-input xl-weight-big" value="${state.weights[0]}" oninput="snSetWeight(0,this.value)" />
+                    </th>
+                    <th class="xl-blue">
+                        <input type="number" min="0" max="100" class="xl-cell-input xl-weight-big" value="${state.weights[1]}" oninput="snSetWeight(1,this.value)" />
+                    </th>
+                    <th class="xl-blue">
+                        <input type="number" min="0" max="100" class="xl-cell-input xl-weight-big" value="${state.weights[2]}" oninput="snSetWeight(2,this.value)" />
+                    </th>
+                    <th class="xl-peach">TOPLAM</th>
+                    <th class="xl-pink">HARF NOTU</th>
+                    <th>
+                        <div style="font-size:11px;font-weight:700">DERS YÜRÜTÜCÜSÜ:</div>
+                        <input class="xl-cell-input" value="${esc(state.instructor)}" oninput="snSetMeta('instructor',this.value)" placeholder="Ad Soyad" />
+                    </th>
+                </tr>
+                <!-- SATIR 3 -->
+                <tr>
+                    <th class="xl-cyan" style="font-size:12px">
+                        Öğrenci değerlendirme puanları 100 üzerinden yazılmalıdır.
+                    </th>
+                    <th>
+                        <textarea rows="2" class="xl-cell-textarea" style="font-weight:700;text-align:center" oninput="snSetLabel(0,this.value)">${esc(state.labels[0])}</textarea>
+                    </th>
+                    <th>
+                        <textarea rows="2" class="xl-cell-textarea" style="font-weight:700;text-align:center" oninput="snSetLabel(1,this.value)">${esc(state.labels[1])}</textarea>
+                    </th>
+                    <th>
+                        <textarea rows="2" class="xl-cell-textarea" style="font-weight:700;text-align:center" oninput="snSetLabel(2,this.value)">${esc(state.labels[2])}</textarea>
+                    </th>
+                    <th></th>
+                    <th></th>
+                    <th class="xl-sign-cell">İMZA:</th>
                 </tr>
             </thead>
             <tbody>`;
 
-        state.students.forEach(st => {
-            const total = calcJuryTotal(st);
-            const letter = getLetterGrade(total);
+        if (!state.students.length) {
             html += `<tr>
-                <td class="student-no-col">${esc(st.no)}</td>
-                <td class="student-name-col">${esc(st.name)}</td>
-                <td style="text-align:center"><input type="number" min="0" max="100" step="0.5" value="${st.jInstructor}" onchange="snUpdateJury(this,'${st.id}',-1)" oninput="snUpdateJury(this,'${st.id}',-1)"></td>`;
-
-            state.juryMembers.forEach((_, i) => {
-                const val = st.jScores[i] ?? 0;
-                html += `<td style="text-align:center"><input type="number" min="0" max="100" step="0.5" value="${val}" onchange="snUpdateJury(this,'${st.id}',${i})" oninput="snUpdateJury(this,'${st.id}',${i})"></td>`;
-            });
-
-            html += `<td id="sn-jtot-${st.id}" class="final-grade-cell">${total.toFixed(2)}</td>
-                <td id="sn-jlet-${st.id}" class="letter-grade-cell"><span class="letter-pill ${letterClass(letter)}">${letter}</span></td>
-                <td><button type="button" class="delete-student-btn" onclick="snDeleteStudent('${st.id}')">Sil</button></td>
+                <td colspan="7" class="placeholder-text">
+                    Henüz öğrenci eklenmedi. Yukarıdaki çubuktan öğrenci ekleyin, CSV yükleyin veya DÇ/PÇ'den çekin.
+                </td>
             </tr>`;
+        } else {
+            state.students.forEach(st => {
+                const total = calcMergeTotal(st);
+                const letter = getLetterGrade(total);
+                html += `<tr class="xl-student-row">
+                    <td class="xl-name-cell">${esc(st.name)}</td>
+                    <td style="text-align:center"><input type="number" min="0" max="100" step="0.5" class="xl-num-input" value="${st.m1}" oninput="snUpdateMerge(this,'${st.id}','m1',false)" onchange="snUpdateMerge(this,'${st.id}','m1',true)" /></td>
+                    <td style="text-align:center"><input type="number" min="0" max="100" step="0.5" class="xl-num-input" value="${st.m2}" oninput="snUpdateMerge(this,'${st.id}','m2',false)" onchange="snUpdateMerge(this,'${st.id}','m2',true)" /></td>
+                    <td style="text-align:center"><input type="number" min="0" max="100" step="0.5" class="xl-num-input" value="${st.m3}" oninput="snUpdateMerge(this,'${st.id}','m3',false)" onchange="snUpdateMerge(this,'${st.id}','m3',true)" /></td>
+                    <td id="sn-mtot-${st.id}" class="xl-total-cell">${total.toFixed(1)}</td>
+                    <td id="sn-mlet-${st.id}" class="xl-letter-cell">${letter}</td>
+                    <td style="text-align:right"><button type="button" class="xl-del-btn" onclick="snDeleteStudent('${st.id}')">Sil</button></td>
+                </tr>`;
+            });
+        }
+
+        html += '</tbody></table>';
+        mergeTableWrap.innerHTML = html;
+    }
+
+    /* === SEKME 2 RENDER: AĞIRLIKLI HOCA JURİ DEĞ. === */
+    function renderJuryTable() {
+        const jCount = state.juryMembers.length;
+        const totalInstructors = 1 + jCount;
+        const yellowSpan = jCount >= 2 ? 2 : 1;
+        const graySpan = Math.max(1, jCount - 1);
+
+        let html = `<table class="xl-table">
+            <thead>
+                <!-- SATIR 1 -->
+                <tr>
+                    <th colspan="${yellowSpan}" class="xl-yellow" style="font-size:12px">
+                        TOBB ETÜ - MİMARLIK VE TASARIM FAKÜLTESİ / GÖRSEL İLETİŞİM TASARIMI DEĞERLENDİRME FORMU
+                    </th>
+                    <th colspan="${graySpan}" class="xl-gray">
+                        FİNAL JÜRİ AĞIRLIKLI HOCA DEĞERLENDİRMESİ
+                    </th>
+                    <th class="xl-red" style="font-size:10.5px;min-width:130px">
+                        KATILAN HOCA SAYISI<br>(DERSİN HOCASI DAHİL)
+                    </th>
+                    <th class="xl-red xl-jury-count-big">${totalInstructors}</th>
+                    <th class="xl-green" style="min-width:140px">
+                        <input class="xl-cell-input" value="${esc(state.term)}" oninput="snSetMeta('term',this.value)" />
+                        <input class="xl-cell-input" value="${esc(state.course)}" oninput="snSetMeta('course',this.value)" />
+                    </th>
+                    <th class="xl-yellow">
+                        <div style="font-size:11px;opacity:.75">TARİH:</div>
+                        <input class="xl-cell-input" value="${esc(state.date)}" oninput="snSetMeta('date',this.value)" />
+                    </th>
+                </tr>
+                <!-- SATIR 2 -->
+                <tr>
+                    <th class="xl-blue" style="min-width:195px">TÜM NOTLAR 100 ÜZERİNDENDİR.</th>
+                    <th class="xl-dark" style="min-width:170px;font-size:11.5px">
+                        <input class="xl-cell-input" style="color:#fff;font-weight:700" value="${esc(state.instructor)}" oninput="snSetMeta('instructor',this.value)" placeholder="Ders Yürütücüsü" />
+                        <div class="xl-mult-inline">
+                            <span>Çarpan:</span>
+                            <input type="number" step="0.05" min="1" max="3" value="${state.instructorMult}" oninput="snSetMult(this,this.value,false)" onchange="snSetMult(this,this.value,true)" />
+                            <span>x</span>
+                        </div>
+                    </th>`;
+
+        state.juryMembers.forEach((name, i) => {
+            html += `<th class="xl-blue">
+                <div class="xl-jury-head-wrap">
+                    <div class="xl-jury-head-top">
+                        <span>HOCA ${i + 1}</span>
+                        <button type="button" class="xl-jury-del" onclick="snRemoveJury(${i})" title="Sütunu kaldır">&times;</button>
+                    </div>
+                    <textarea rows="2" class="xl-cell-textarea" style="font-size:11.5px;font-weight:600" oninput="snSetJuryName(${i},this.value)">${esc(name)}</textarea>
+                </div>
+            </th>`;
         });
+
+        html += `   <th class="xl-peach">TOPLAM</th>
+                    <th class="xl-pink">HARF NOTU</th>
+                    <th>
+                        <div style="font-size:11px;font-weight:700">İMZA:</div>
+                    </th>
+                </tr>
+            </thead>
+            <tbody>`;
+
+        if (!state.students.length) {
+            html += `<tr>
+                <td colspan="${5 + jCount}" class="placeholder-text">
+                    Henüz öğrenci eklenmedi. Yukarıdaki çubuktan öğrenci ekleyin, CSV yükleyin veya DÇ/PÇ'den çekin.
+                </td>
+            </tr>`;
+        } else {
+            state.students.forEach(st => {
+                const total = calcJuryTotal(st);
+                const letter = getLetterGrade(total);
+                html += `<tr class="xl-student-row">
+                    <td class="xl-name-cell">${esc(st.name)}</td>
+                    <td style="text-align:center"><input type="number" min="0" max="100" step="0.5" class="xl-num-input" value="${st.jInstructor}" oninput="snUpdateJury(this,'${st.id}',-1,false)" onchange="snUpdateJury(this,'${st.id}',-1,true)" /></td>`;
+
+                state.juryMembers.forEach((_, i) => {
+                    const val = st.jScores[i] ?? 0;
+                    html += `<td style="text-align:center"><input type="number" min="0" max="100" step="0.5" class="xl-num-input" value="${val}" oninput="snUpdateJury(this,'${st.id}',${i},false)" onchange="snUpdateJury(this,'${st.id}',${i},true)" /></td>`;
+                });
+
+                html += `<td id="sn-jtot-${st.id}" class="xl-total-cell">${total.toFixed(1)}</td>
+                    <td id="sn-jlet-${st.id}" class="xl-letter-cell">${letter}</td>
+                    <td style="text-align:right"><button type="button" class="xl-del-btn" onclick="snDeleteStudent('${st.id}')">Sil</button></td>
+                </tr>`;
+            });
+        }
 
         html += '</tbody></table>';
         juryTableWrap.innerHTML = html;
-        renderStats(juryStatsDiv, state.students.map(calcJuryTotal), 'Jüri Değerlendirme Özeti');
     }
 
     /* === HARF NOTU DAĞILIMI ÖZETİ === */
-    function renderStats(container, scores, title) {
+    function renderActiveStats() {
+        const isMerge = activeSubtab === 'merge';
+        const title = isMerge ? 'Birleştirme Harf Notu Dağılımı' : 'Jüri Harf Notu Dağılımı';
+        const scores = state.students.map(isMerge ? calcMergeTotal : calcJuryTotal);
+
         if (!scores.length) {
-            container.innerHTML = `<div class="sn-stats-top"><h3>${esc(title)}</h3><div class="sn-stats-summary">İstatistik için öğrenci ekleyin.</div></div>`;
+            activeStatsDiv.innerHTML = `<div class="sn-stats-top"><h3>${title}</h3><div class="sn-stats-summary">İstatistik için öğrenci ekleyin.</div></div>`;
             return;
         }
         const grades = ['AA', 'BA', 'BB', 'CB', 'CC', 'DC', 'DD', 'FF'];
@@ -599,20 +641,19 @@ document.addEventListener('DOMContentLoaded', () => {
         let sum = 0, pass = 0;
         scores.forEach(sc => {
             sum += sc;
-            const g = getLetterGrade(sc);
-            counts[g]++;
+            counts[getLetterGrade(sc)]++;
             if (sc >= 60) pass++;
         });
         const avg = sum / scores.length;
         const passRate = (pass / scores.length) * 100;
 
-        container.innerHTML = `
+        activeStatsDiv.innerHTML = `
             <div class="sn-stats-top">
-                <h3>${esc(title)}</h3>
+                <h3>${title}</h3>
                 <div class="sn-stats-summary">
                     <span>Öğrenci: <strong>${scores.length}</strong></span>
-                    <span>Sınıf Ortalaması: <strong>${avg.toFixed(2)}</strong></span>
-                    <span>Başarı Oranı (≥60): <strong>%${passRate.toFixed(1)}</strong></span>
+                    <span>Ortalama: <strong>${avg.toFixed(2)}</strong></span>
+                    <span>Başarı (≥60): <strong>%${passRate.toFixed(1)}</strong></span>
                 </div>
             </div>
             <div class="sn-grade-dist">
@@ -632,14 +673,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function exportSonNotExcel() {
-        if (typeof XLSX === 'undefined') {
-            alert('XLSX kütüphanesi yüklenemedi.');
-            return;
-        }
-        if (!state.students.length) {
-            alert('Excel oluşturmak için önce en az 1 öğrenci ekleyin.');
-            return;
-        }
+        if (typeof XLSX === 'undefined') { alert('XLSX kütüphanesi yüklenemedi.'); return; }
+        if (!state.students.length) { alert('Excel oluşturmak için önce en az 1 öğrenci ekleyin.'); return; }
 
         const termCourse = `${state.term || ''}\n${state.course || ''}`.trim();
         const instrText = `DERS YÜRÜTÜCÜSÜ: ${state.instructor || ''}`;
@@ -649,37 +684,22 @@ document.addEventListener('DOMContentLoaded', () => {
         const ws1Data = [
             [
                 'TOBB EKONOMİ VE TEKNOLOJİ ÜNİVERSİTESİ - MİMARLIK VE TASARIM FAKÜLTESİ / GÖRSEL İLETİŞİM TASARIMI DEĞERLENDİRME KRİTERİ FORMU',
-                '', '', '',
-                'SON PUAN NOTLANDIRMASI',
-                termCourse, '', '', '', '', '',
-                dateText, ''
+                '', '', '', 'SON PUAN NOTLANDIRMASI', termCourse, '', '', '', '', '', dateText, ''
             ],
             [
                 'B ve C SÜTUNUNA ARA DEĞERLENDİRME AĞIRLIK YÜZDESİNİ,\nD SÜTUNUNA FİNAL TESLİM/ JURİ AĞIRLIK YÜZDESİNİ YAZINIZ!',
-                state.weights[0],
-                state.weights[1],
-                state.weights[2],
-                'TOPLAM',
-                'HARF NOTU',
-                instrText
+                state.weights[0], state.weights[1], state.weights[2], 'TOPLAM', 'HARF NOTU', instrText
             ],
             [
                 'Öğrenci değerlendirme puanları 100 üzerinden yazılmalıdır.',
-                state.labels[0],
-                state.labels[1],
-                state.labels[2],
-                '', '',
-                'İMZA: '
+                state.labels[0], state.labels[1], state.labels[2], '', '', 'İMZA: '
             ]
         ];
 
         state.students.forEach((st, i) => {
             const r = 4 + i;
             ws1Data.push([
-                st.name,
-                st.m1,
-                st.m2,
-                st.m3,
+                st.name, st.m1, st.m2, st.m3,
                 { f: `B${r}*($B$2/100)+C${r}*($C$2/100)+D${r}*($D$2/100)` },
                 { f: letterFormula(`E${r}`) }
             ]);
@@ -691,10 +711,8 @@ document.addEventListener('DOMContentLoaded', () => {
             { s: { r: 0, c: 5 }, e: { r: 0, c: 8 } },
             { s: { r: 0, c: 11 }, e: { r: 0, c: 12 } }
         ];
-        ws1['!cols'] = [
-            { wch: 30 }, { wch: 24 }, { wch: 24 }, { wch: 26 },
-            { wch: 14 }, { wch: 14 }, { wch: 34 }
-        ];
+        ws1['!cols'] = [{ wch: 30 }, { wch: 24 }, { wch: 24 }, { wch: 26 }, { wch: 14 }, { wch: 14 }, { wch: 34 }];
+        ws1['!rows'] = [{ hpt: 44 }, { hpt: 42 }, { hpt: 40 }];
 
         /* 2) AĞIRLIKLI HOCA JURİ DEĞ. */
         const totalJury = 1 + state.juryMembers.length;
@@ -706,23 +724,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const ws2Data = [
             [
                 'TOBB EKONOMİ VE TEKNOLOJİ ÜNİVERSİTESİ - MİMARLIK VE TASARIM FAKÜLTESİ / GÖRSEL İLETİŞİM TASARIMI DEĞERLENDİRME KRİTERİ FORMU',
-                '', '', '', '',
-                'FİNAL JÜRİ AĞIRLIKLI HOCA DEĞERLENDİRMESİ',
-                '', '', '', '',
-                'ÖNEMLİ! SAĞDAKİ KAREYE KAÇ HOCA KATILDIĞINI YAZIN (DERSİN HOCASI DAHİL)',
-                '', '',
-                totalJury,
-                `${state.term || ''} ${state.course || ''}`.trim(),
-                '', '', '', '', '',
-                dateText
+                '', '', '', '', 'FİNAL JÜRİ AĞIRLIKLI HOCA DEĞERLENDİRMESİ', '', '', '', '',
+                'ÖNEMLİ! SAĞDAKİ KAREYE KAÇ HOCA KATILDIĞINI YAZIN (DERSİN HOCASI DAHİL)', '', '',
+                totalJury, `${state.term || ''} ${state.course || ''}`.trim(), '', '', '', '', '', dateText
             ],
             [
                 'TÜM NOTLAR 100 ÜZERİNDENDİR.',
                 `${state.instructor || 'DERS YÜRÜTÜCÜSÜ'} (DERS YÜRÜTÜCÜSÜ) - ${state.instructorMult}x ağırlık`,
-                ...juryHeaders,
-                'TOPLAM',
-                'HARF NOTU',
-                instrText, '', ''
+                ...juryHeaders, 'TOPLAM', 'HARF NOTU', instrText, '', ''
             ]
         ];
 
@@ -730,13 +739,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const r = 3 + i;
             const scoresRow = [];
             for (let j = 0; j < MAX_JURY; j++) {
-                scoresRow.push(j < state.juryMembers.length ? (st.jScores[j] ?? 0) : '');
+                scoresRow.push(j < state.juryMembers.length ? (st.jScores[j] ?? 0) : null);
             }
             const row = [
-                st.name,
-                st.jInstructor ?? 0,
-                ...scoresRow,
-                { f: `(((B${r}*${state.instructorMult})+C${r}+D${r}+E${r}+F${r}+G${r}+H${r}+I${r}+J${r}+K${r}+L${r}+M${r}+N${r})/$N$1)` },
+                st.name, st.jInstructor ?? 0, ...scoresRow,
+                { f: `(((B${r}*${state.instructorMult})+SUM(C${r}:N${r}))/$N$1)` },
                 { f: letterFormula(`O${r}`) }
             ];
             if (i === 0) row.push('İMZA: ');
@@ -751,29 +758,17 @@ document.addEventListener('DOMContentLoaded', () => {
             { s: { r: 1, c: 16 }, e: { r: 1, c: 18 } },
             { s: { r: 2, c: 16 }, e: { r: 4, c: 18 } }
         ];
-        ws2['!cols'] = [
-            { wch: 26 }, { wch: 28 },
-            ...Array(MAX_JURY).fill({ wch: 20 }),
-            { wch: 12 }, { wch: 12 }, { wch: 26 }
-        ];
+        ws2['!cols'] = [{ wch: 26 }, { wch: 28 }, ...Array(MAX_JURY).fill({ wch: 20 }), { wch: 12 }, { wch: 12 }, { wch: 26 }];
+        ws2['!rows'] = [{ hpt: 48 }, { hpt: 42 }];
 
         /* 3) BOŞ -FİNAL JÜRİSİ - HOCALARA */
         const ws3Data = [
             [
                 'TOBB EKONOMİ VE TEKNOLOJİ ÜNİVERSİTESİ - MİMARLIK VE TASARIM FAKÜLTESİ / GÖRSEL İLETİŞİM TASARIMI JÜRİ DEĞERLENDİRMESİ',
-                '', '', '', '',
-                'FİNAL JÜRİ DEĞERLENDİRMESİ',
-                '', '',
-                `${state.term || ''} ${state.course || ''}`.trim(),
-                '', '', '',
-                dateText, ''
+                '', '', '', '', 'FİNAL JÜRİ DEĞERLENDİRMESİ', '', '',
+                `${state.term || ''} ${state.course || ''}`.trim(), '', '', '', dateText, ''
             ],
-            [
-                'Öğrenci Ad - Soyad', '', '', '', '',
-                '/100 NOT',
-                'HARF NOTU',
-                instrText, '', '', '', ''
-            ]
+            ['Öğrenci Ad - Soyad', '', '', '', '', '/100 NOT', 'HARF NOTU', instrText, '', '', '', '']
         ];
 
         state.students.forEach((st, i) => {
@@ -791,12 +786,9 @@ document.addEventListener('DOMContentLoaded', () => {
             { s: { r: 1, c: 7 }, e: { r: 1, c: 11 } },
             { s: { r: 2, c: 7 }, e: { r: 3, c: 11 } }
         ];
-        ws3['!cols'] = [
-            { wch: 28 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 },
-            { wch: 14 }, { wch: 14 }, { wch: 30 }
-        ];
+        ws3['!cols'] = [{ wch: 28 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 14 }, { wch: 14 }, { wch: 30 }];
+        ws3['!rows'] = [{ hpt: 42 }, { hpt: 28 }];
 
-        /* KİTAP OLUŞTUR VE İNDİR */
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws1, 'ARA DEĞ. VE FİNAL BİRLEŞTİRME');
         XLSX.utils.book_append_sheet(wb, ws2, 'AĞIRLIKLI HOCA JURİ DEĞ.');
@@ -810,11 +802,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* === İLK RENDER === */
     function renderAll() {
-        renderJuryChips();
         renderMergeTable();
         renderJuryTable();
+        updateStatusBadge();
+        renderActiveStats();
     }
 
-    syncInputsFromState();
     renderAll();
 });
