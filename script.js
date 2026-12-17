@@ -10,7 +10,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const dynamicTableTitleDiv  = document.getElementById('dynamicTableTitle');
 
     const numProjectsInput      = document.getElementById('numProjects');
-    const numCriteriaInput      = document.getElementById('numCriteria');
     const setConfigButton       = document.getElementById('setConfigButton');
     const namesConfigSection    = document.getElementById('namesConfigSection');
     const projectNamesContainer = document.getElementById('projectNamesContainer');
@@ -61,8 +60,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* === Yapılandırma === */
     setConfigButton.addEventListener('click', () => {
-        const p = +numProjectsInput.value, c = +numCriteriaInput.value;
-        if (p < 1 || c < 1) { alert('Proje/kriter sayısı min 1.'); return; }
+        // Kriter sayısı elle girilmez; seçilen dersin bilgi paketinden gelir
+        const p = +numProjectsInput.value, c = criteriaNames.length;
+        if (!c) { alert('Önce Ders Bilgi Paketinden bir ders seçin.'); courseSelect.focus(); return; }
+        if (p < 1) { alert('Proje sayısı en az 1 olmalı.'); return; }
 
         // Proje inputları
         projectNamesContainer.innerHTML = '<h4>Proje İsimleri</h4>';
@@ -99,7 +100,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     saveNamesButton.addEventListener('click', () => {
-        const p = +numProjectsInput.value, c = +numCriteriaInput.value;
+        const p = +numProjectsInput.value, c = criteriaNames.length;
 
         projectNames = [];
         for (let i=0;i<p;i++)
@@ -257,9 +258,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const course = COURSES_DB[+idx];
 
-        // Kriter sayısını ayarla
-        numCriteriaInput.value = course.criteria.length;
+        // Kriterleri dersten al
         criteriaNames = course.criteria.map(c => ({ name: c.name, dc: c.dc, pc: c.pc }));
+
+        // Kayıtlı öğrencilerde yeni dersin kriterleri yoksa 0 ile başlat
+        students.forEach(st => projectNames.forEach(p => {
+            st.grades[p] = st.grades[p] || {};
+            criteriaNames.forEach(c => { st.grades[p][c.name] = st.grades[p][c.name] ?? 0; });
+        }));
 
         // Yapılandırmayı uygula
         setConfigButton.click();
@@ -433,8 +439,8 @@ document.addEventListener('DOMContentLoaded', () => {
     function updatePlaceholder(){
         gradingTableContainer.innerHTML=
           `<p class="placeholder-text">${
-              (!projectNames.length||!criteriaNames.length)?
-              'Önce yapılandırmayı uygulayın.' : 'Öğrenci ekleyin.'
+              !criteriaNames.length ? 'Önce Ders Bilgi Paketinden bir ders seçin.' :
+              !projectNames.length ? 'Proje ve kriter isimlerini kaydedin.' : 'Öğrenci ekleyin.'
           }</p>`;
         masterFillSection.classList.remove('has-data');
     }
@@ -553,7 +559,8 @@ document.addEventListener('DOMContentLoaded', () => {
             courseCode: courseCodeInput.value,
             instructorName: instructorNameInput.value,
             numProj: +numProjectsInput.value,
-            numCrit: +numCriteriaInput.value,
+            numCrit: criteriaNames.length,
+            dbCourse: COURSES_DB[courseSelect.value]?.code || '',
             projectNames, criteriaNames, students
         };
     }
@@ -634,12 +641,16 @@ document.addEventListener('DOMContentLoaded', () => {
         updateDynamicTitle();
 
         numProjectsInput.value = d.numProj || 3;
-        numCriteriaInput.value = d.numCrit || 3;
         projectNames  = d.projectNames  || [];
         criteriaNames = d.criteriaNames || [];
         students      = d.students      || [];
 
-        setConfigButton.click();
+        // Ders menüsü yüklenen kaydı göstersin (eski kayıtlarda boş kalır)
+        const courseIdx = COURSES_DB.findIndex(c => c.code === d.dbCourse);
+        courseSelect.value = courseIdx === -1 ? '' : courseIdx;
+
+        if (criteriaNames.length) setConfigButton.click();
+        else namesConfigSection.style.display = 'none';
         renderTable();
         closeSlotOverlay();
         alert(`"${slot.label}" yüklendi.`);
@@ -652,7 +663,7 @@ document.addEventListener('DOMContentLoaded', () => {
     clearDataButton.addEventListener('click',()=>{
         if(!confirm('Ekrandaki tüm veriler sıfırlansın mı?\n(Kayıtlı slotlar silinmez)'))return;
         projectNames=[];criteriaNames=[];students=[];
-        numProjectsInput.value=3;numCriteriaInput.value=3;
+        numProjectsInput.value=3;courseSelect.value='';
         namesConfigSection.style.display='none';
         projectNamesContainer.innerHTML='';
         criteriaNamesContainer.innerHTML='';
