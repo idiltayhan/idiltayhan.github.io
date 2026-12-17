@@ -667,135 +667,437 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
     }
 
-    /* === 3 SEKMELİ EXCEL DIŞA AKTARIMI === */
+    /* === 3 SEKMELİ EXCEL DIŞA AKTARIMI (ORİJİNAL ŞABLONLA %100 BİREBİR STİL) === */
     function letterFormula(cellRef) {
         return `IF(${cellRef}>=90,"AA",IF(${cellRef}>=85,"BA",IF(${cellRef}>=80,"BB",IF(${cellRef}>=75,"CB",IF(${cellRef}>=70,"CC",IF(${cellRef}>=65,"DC",IF(${cellRef}>=60,"DD","FF")))))))`;
     }
 
-    function exportSonNotExcel() {
-        if (typeof XLSX === 'undefined') { alert('XLSX kütüphanesi yüklenemedi.'); return; }
-        if (!state.students.length) { alert('Excel oluşturmak için önce en az 1 öğrenci ekleyin.'); return; }
+    function solidFill(argb) {
+        return { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+    }
 
+    function setCellStyle(cell, { font, fill, alignment } = {}) {
+        if (font) cell.font = font;
+        if (fill) cell.fill = fill;
+        if (alignment) cell.alignment = alignment;
+    }
+
+    function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    async function exportSonNotExcel() {
+        if (!state.students.length) {
+            alert('Excel oluşturmak için önce en az 1 öğrenci ekleyin.');
+            return;
+        }
+
+        const safeCourse = (state.course || 'GIT').replace(/[^a-zA-Z0-9ğüşöçıİĞÜŞÖÇ_-]+/g, '_');
+        const outFilename = `TOBB_ETU_${safeCourse}_Son_Not.xlsx`;
+
+        // ExcelJS yüklenemediyse (tamamen çevrimdışı durum) SheetJS yedeğine düş
+        if (typeof ExcelJS === 'undefined') {
+            exportSonNotExcelFallback(outFilename);
+            return;
+        }
+
+        const origBtnText = exportExcelBtn.textContent;
+        exportExcelBtn.disabled = true;
+        exportExcelBtn.textContent = 'Excel hazırlanıyor...';
+
+        try {
+            const wb = new ExcelJS.Workbook();
+            wb.creator = state.instructor || 'TOBB ETÜ GİT';
+            wb.created = new Date();
+
+            const F = {
+                yellow: solidFill('FFFFFF00'),
+                gray:   solidFill('FFF2F2F2'),
+                green:  solidFill('FFC1F1C8'),
+                red:    solidFill('FFC00000'),
+                blue:   solidFill('FFDBE9F7'),
+                cyan:   solidFill('FFC0E4F5'),
+                peach:  solidFill('FFFAE2D5'),
+                pink:   solidFill('FFF1CEEE'),
+                dark:   solidFill('FF3A3A3A'),
+                white:  solidFill('FFFFFFFF')
+            };
+
+            const aptos = (size = 11, bold = false, argb = 'FF000000') => ({
+                name: 'Aptos Narrow', size, bold, color: { argb }
+            });
+            const arial = (size = 11, bold = false, argb = 'FF000000') => ({
+                name: 'Arial', size, bold, color: { argb }
+            });
+
+            const termCourseLines = `${state.term || ''}\n${state.course || ''}`.trim();
+            const termCourseInline = `${state.term || ''}  ${state.course || ''}`.trim();
+            const instrText = `DERS YÜRÜTÜCÜSÜ: ${state.instructor || ''}`;
+            const dateText = `TARİH: ${state.date || ''}`;
+
+            const commonMargins = { left: 0.7, right: 0.7, top: 0.75, bottom: 0.75, header: 0, footer: 0 };
+
+            /* ================================================================
+               SEKME 1: ARA DEĞ. VE FİNAL BİRLEŞTİRME
+               ================================================================ */
+            const ws1 = wb.addWorksheet('ARA DEĞ. VE FİNAL BİRLEŞTİRME', {
+                properties: { defaultColWidth: 12.57, defaultRowHeight: 15 },
+                pageSetup: { paperSize: 9, orientation: 'landscape', fitToHeight: 0, margins: commonMargins }
+            });
+
+            const ws1Widths = [22.86, 26.14, 26.14, 30.86, 15.57, 11.43, 20, 13, 8.57, 8.57, 4.14, 8.57, 16.57, 8.57, 8.57];
+            ws1Widths.forEach((w, idx) => { ws1.getColumn(idx + 1).width = w; });
+
+            ws1.getRow(1).height = 50.25;
+            ws1.getRow(2).height = 90.75;
+            ws1.getRow(3).height = 55.5;
+
+            ws1.mergeCells('A1:D1');
+            ws1.mergeCells('F1:I1');
+            ws1.mergeCells('L1:M1');
+            ws1.mergeCells('N1:O1');
+
+            // Satır 1
+            ws1.getCell('A1').value = 'TOBB EKONOMİ VE TEKNOLOJİ ÜNİVERSİTESİ - MİMARLIK VE TASARIM FAKÜLTESİ / GÖRSEL İLETİŞİM TASARIMI DEĞERLENDİRME KRİTERİ FORMU';
+            setCellStyle(ws1.getCell('A1'), { font: aptos(11, false), fill: F.yellow, alignment: { horizontal: 'center', vertical: 'middle', wrapText: true } });
+
+            ws1.getCell('E1').value = 'SON PUAN NOTLANDIRMASI ';
+            setCellStyle(ws1.getCell('E1'), { font: aptos(11, true), fill: F.gray, alignment: { horizontal: 'center', vertical: 'middle', wrapText: true } });
+
+            ws1.getCell('F1').value = termCourseLines;
+            setCellStyle(ws1.getCell('F1'), { font: aptos(11, false), fill: F.green, alignment: { horizontal: 'center', vertical: 'middle', wrapText: true } });
+            setCellStyle(ws1.getCell('J1'), { font: aptos(11, false), fill: F.green, alignment: { horizontal: 'center', vertical: 'middle' } });
+            setCellStyle(ws1.getCell('K1'), { font: aptos(11, false), fill: F.green, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+            ws1.getCell('L1').value = dateText;
+            setCellStyle(ws1.getCell('L1'), { font: aptos(11, false), fill: F.yellow, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+            setCellStyle(ws1.getCell('N1'), { font: aptos(11, false), fill: F.white, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+            // Satır 2
+            ws1.getCell('A2').value = 'B ve C SÜTUNUNA ARA DEĞERLENDİRME AĞIRLIK YÜZDESİNİ,\nD SÜTUNUNA FİNAL TESLİM/ JURİ AĞIRLIK YÜZDESİNİ YAZINIZ!';
+            setCellStyle(ws1.getCell('A2'), { font: aptos(11, true, 'FFFFFFFF'), fill: F.red, alignment: { vertical: 'bottom', wrapText: true } });
+
+            ['B2', 'C2', 'D2'].forEach((addr, idx) => {
+                ws1.getCell(addr).value = state.weights[idx];
+                setCellStyle(ws1.getCell(addr), { font: arial(24, true), fill: F.blue, alignment: { horizontal: 'right', vertical: 'bottom' } });
+            });
+
+            ws1.getCell('E2').value = 'TOPLAM';
+            setCellStyle(ws1.getCell('E2'), { font: aptos(11, false), fill: F.peach });
+
+            ws1.getCell('F2').value = 'HARF NOTU';
+            setCellStyle(ws1.getCell('F2'), { font: aptos(11, false), fill: F.pink });
+
+            ws1.getCell('G2').value = instrText;
+            setCellStyle(ws1.getCell('G2'), { font: aptos(11, false), alignment: { horizontal: 'left', vertical: 'top', wrapText: true } });
+
+            // Satır 3
+            ws1.getCell('A3').value = 'Öğrenci değerlendirme puanları 100 üzerinden yazılmalıdır.';
+            setCellStyle(ws1.getCell('A3'), { font: aptos(11, false), fill: F.cyan, alignment: { vertical: 'top', wrapText: true } });
+
+            ws1.getCell('B3').value = state.labels[0];
+            setCellStyle(ws1.getCell('B3'), { font: aptos(11, true), alignment: { horizontal: 'center', vertical: 'top', wrapText: true } });
+
+            ws1.getCell('C3').value = state.labels[1];
+            setCellStyle(ws1.getCell('C3'), { font: aptos(11, true), alignment: { horizontal: 'center', vertical: 'top', wrapText: true } });
+
+            ws1.getCell('D3').value = state.labels[2];
+            setCellStyle(ws1.getCell('D3'), { font: aptos(11, true), alignment: { horizontal: 'center', vertical: 'middle', wrapText: true } });
+
+            ws1.getCell('G3').value = 'İMZA: ';
+            setCellStyle(ws1.getCell('G3'), { font: aptos(11, false), alignment: { horizontal: 'left', vertical: 'top' } });
+
+            // Öğrenci satırları (Satır 4+)
+            state.students.forEach((st, i) => {
+                const r = 4 + i;
+                ws1.getRow(r).height = i === 0 ? 24 : 15.75;
+                const totalVal = Math.round(calcMergeTotal(st) * 100) / 100;
+                const letterVal = getLetterGrade(totalVal);
+
+                ws1.getCell(`A${r}`).value = st.name;
+                setCellStyle(ws1.getCell(`A${r}`), { font: arial(11, false) });
+
+                ['B', 'C', 'D'].forEach((col, k) => {
+                    const score = k === 0 ? st.m1 : k === 1 ? st.m2 : st.m3;
+                    ws1.getCell(`${col}${r}`).value = score;
+                    setCellStyle(ws1.getCell(`${col}${r}`), {
+                        font: aptos(11, false),
+                        alignment: { horizontal: 'center', vertical: 'middle', wrapText: true }
+                    });
+                });
+
+                ws1.getCell(`E${r}`).value = {
+                    formula: `B${r}*($B$2/100) + C${r}*($C$2/100) + D${r}*($D$2/100)`,
+                    result: totalVal
+                };
+                setCellStyle(ws1.getCell(`E${r}`), {
+                    font: aptos(11, false),
+                    alignment: { horizontal: 'center', vertical: 'middle' }
+                });
+
+                ws1.getCell(`F${r}`).value = {
+                    formula: letterFormula(`E${r}`),
+                    result: letterVal
+                };
+                setCellStyle(ws1.getCell(`F${r}`), {
+                    font: aptos(11, false),
+                    alignment: { horizontal: 'center', vertical: 'middle', wrapText: true }
+                });
+            });
+
+            /* ================================================================
+               SEKME 2: AĞIRLIKLI HOCA JURİ DEĞ.
+               ================================================================ */
+            const ws2 = wb.addWorksheet('AĞIRLIKLI HOCA JURİ DEĞ.', {
+                properties: { defaultColWidth: 12.57, defaultRowHeight: 15 },
+                pageSetup: { orientation: 'landscape', margins: commonMargins }
+            });
+
+            const ws2Widths = [
+                20.14, 16.71, 8.14, 7.86, 7.86, 7.57, 8.14, 7.86, 7.71,
+                8.57, 8.57, 8.57, 8.57, 7.86, 19.43, 8.57, 8.57, 8.57, 8.57, 8.57, 8.57, 8.57
+            ];
+            ws2Widths.forEach((w, idx) => { ws2.getColumn(idx + 1).width = w; });
+
+            ws2.getRow(1).height = 50.25;
+            ws2.getRow(2).height = 90.75;
+
+            ws2.mergeCells('A1:E1');
+            ws2.mergeCells('F1:J1');
+            ws2.mergeCells('K1:M1');
+            ws2.mergeCells('Q2:S2');
+            ws2.mergeCells('Q3:S5');
+
+            const totalJury = 1 + state.juryMembers.length;
+
+            // Satır 1
+            ws2.getCell('A1').value = 'TOBB EKONOMİ VE TEKNOLOJİ ÜNİVERSİTESİ - MİMARLIK VE TASARIM FAKÜLTESİ / GÖRSEL İLETİŞİM TASARIMI DEĞERLENDİRME KRİTERİ FORMU';
+            setCellStyle(ws2.getCell('A1'), { font: aptos(11, false), fill: F.yellow, alignment: { horizontal: 'center', vertical: 'middle', wrapText: true } });
+
+            ws2.getCell('F1').value = 'FİNAL JÜRİ AĞIRLIKLI HOCA DEĞERLENDİRMESİ ';
+            setCellStyle(ws2.getCell('F1'), { font: aptos(11, false), fill: F.gray, alignment: { horizontal: 'center', vertical: 'middle', wrapText: true } });
+
+            ws2.getCell('K1').value = 'ÖNEMLİ! \nSAĞDAKİ KAREYE \nKAÇ HOCA KATILDIĞINI YAZIN (DERSİN HOCASI DAHİL)';
+            setCellStyle(ws2.getCell('K1'), { font: aptos(9, false, 'FFFFFFFF'), fill: F.red, alignment: { horizontal: 'left', vertical: 'middle', wrapText: true } });
+
+            ws2.getCell('N1').value = totalJury;
+            setCellStyle(ws2.getCell('N1'), { font: arial(48, false, 'FFFFFFFF'), fill: F.red, alignment: { horizontal: 'right', vertical: 'bottom' } });
+
+            ws2.getCell('O1').value = termCourseInline;
+            setCellStyle(ws2.getCell('O1'), { font: aptos(11, false), fill: F.green, alignment: { horizontal: 'center', vertical: 'middle', wrapText: true } });
+            ['P1', 'Q1', 'R1', 'S1', 'T1'].forEach(addr => {
+                setCellStyle(ws2.getCell(addr), { font: aptos(11, false), fill: F.green, alignment: { horizontal: 'center', vertical: 'middle' } });
+            });
+
+            ws2.getCell('U1').value = dateText;
+            setCellStyle(ws2.getCell('U1'), { font: aptos(11, false), fill: F.yellow, alignment: { horizontal: 'center', vertical: 'middle' } });
+            setCellStyle(ws2.getCell('V1'), { font: aptos(11, false), fill: F.yellow, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+            // Satır 2
+            ws2.getCell('A2').value = 'TÜM NOTLAR 100 ÜZERİNDENDİR.';
+            setCellStyle(ws2.getCell('A2'), { font: aptos(11, true), fill: F.blue, alignment: { vertical: 'bottom', wrapText: true } });
+
+            ws2.getCell('B2').value = `${state.instructor || 'DERS YÜRÜTÜCÜSÜ'} (DERS YÜRÜTÜCÜSÜ) notu ${state.instructorMult} kat ağırlıktadır.`;
+            setCellStyle(ws2.getCell('B2'), { font: aptos(10, false, 'FFFFFFFF'), fill: F.dark, alignment: { horizontal: 'left', vertical: 'middle', wrapText: true } });
+
+            const juryCols = ['C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N'];
+            juryCols.forEach((col, i) => {
+                ws2.getCell(`${col}2`).value = state.juryMembers[i] || `KATILIMCI HOCA ${i + 1}`;
+                setCellStyle(ws2.getCell(`${col}2`), {
+                    font: aptos(9, false),
+                    fill: F.blue,
+                    alignment: { horizontal: 'left', vertical: 'middle', wrapText: true }
+                });
+            });
+
+            ws2.getCell('O2').value = 'TOPLAM';
+            setCellStyle(ws2.getCell('O2'), { font: aptos(11, false), fill: F.peach, alignment: { vertical: 'middle' } });
+
+            ws2.getCell('P2').value = 'HARF NOTU';
+            setCellStyle(ws2.getCell('P2'), { font: aptos(11, false), fill: F.pink, alignment: { vertical: 'middle', wrapText: true } });
+
+            ws2.getCell('Q2').value = instrText;
+            setCellStyle(ws2.getCell('Q2'), { font: aptos(11, false), alignment: { horizontal: 'left', vertical: 'middle', wrapText: true } });
+
+            ws2.getCell('Q3').value = 'İMZA: ';
+            setCellStyle(ws2.getCell('Q3'), { font: aptos(11, false), alignment: { horizontal: 'left', vertical: 'middle' } });
+
+            // Öğrenci satırları (Satır 3+)
+            state.students.forEach((st, i) => {
+                const r = 3 + i;
+                ws2.getRow(r).height = 15.75;
+                const totalVal = Math.round(calcJuryTotal(st) * 100) / 100;
+                const letterVal = getLetterGrade(totalVal);
+
+                ws2.getCell(`A${r}`).value = st.name;
+                setCellStyle(ws2.getCell(`A${r}`), { font: arial(11, false), alignment: { wrapText: true } });
+
+                ws2.getCell(`B${r}`).value = st.jInstructor ?? 0;
+                setCellStyle(ws2.getCell(`B${r}`), { font: arial(11, false), alignment: { horizontal: 'center', vertical: 'middle' } });
+
+                juryCols.forEach((col, j) => {
+                    if (j < state.juryMembers.length) {
+                        ws2.getCell(`${col}${r}`).value = st.jScores[j] ?? 0;
+                    }
+                    setCellStyle(ws2.getCell(`${col}${r}`), { font: arial(11, false), alignment: { horizontal: 'center', vertical: 'middle' } });
+                });
+
+                ws2.getCell(`O${r}`).value = {
+                    formula: `(((B${r}*${state.instructorMult}) + SUM(C${r}:N${r})) / $N$1)`,
+                    result: totalVal
+                };
+                setCellStyle(ws2.getCell(`O${r}`), {
+                    font: aptos(11, false),
+                    alignment: { horizontal: 'center', vertical: 'middle', wrapText: true }
+                });
+
+                ws2.getCell(`P${r}`).value = {
+                    formula: letterFormula(`O${r}`),
+                    result: letterVal
+                };
+                setCellStyle(ws2.getCell(`P${r}`), {
+                    font: aptos(11, false),
+                    alignment: { horizontal: 'left', vertical: 'middle' }
+                });
+            });
+
+            /* ================================================================
+               SEKME 3: BOŞ -FİNAL JÜRİSİ - HOCALARA
+               ================================================================ */
+            const ws3 = wb.addWorksheet('BOŞ -FİNAL JÜRİSİ - HOCALARA', {
+                properties: { defaultColWidth: 12.57, defaultRowHeight: 15 },
+                pageSetup: { orientation: 'landscape', margins: commonMargins }
+            });
+
+            const ws3Widths = [22.86, 1.29, 1.57, 1.14, 79.71, 8.57, 13, 8.57, 8.57, 8.57, 8.57, 8.57, 8.57, 8.57];
+            ws3Widths.forEach((w, idx) => { ws3.getColumn(idx + 1).width = w; });
+
+            ws3.getRow(1).height = 50.25;
+
+            ws3.mergeCells('A1:E1');
+            ws3.mergeCells('F1:H1');
+            ws3.mergeCells('I1:L1');
+            ws3.mergeCells('M1:N1');
+            ws3.mergeCells('H2:L2');
+            ws3.mergeCells('H3:L4');
+
+            // Satır 1
+            ws3.getCell('A1').value = 'TOBB EKONOMİ VE TEKNOLOJİ ÜNİVERSİTESİ - MİMARLIK VE TASARIM FAKÜLTESİ / GÖRSEL İLETİŞİM TASARIMI JÜRİ DEĞERLENDİRMESİ';
+            setCellStyle(ws3.getCell('A1'), { font: aptos(10, false), fill: F.yellow, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+            ws3.getCell('F1').value = 'FİNAL JÜRİ DEĞERLENDİRMESİ ';
+            setCellStyle(ws3.getCell('F1'), { font: aptos(11, false), fill: F.gray, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+            ws3.getCell('I1').value = termCourseInline;
+            setCellStyle(ws3.getCell('I1'), { font: aptos(11, false), fill: F.green, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+            ws3.getCell('M1').value = dateText;
+            setCellStyle(ws3.getCell('M1'), { font: aptos(11, false), fill: F.yellow, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+            // Satır 2
+            ws3.getCell('A2').value = 'Öğrenci Ad - Soyad';
+            setCellStyle(ws3.getCell('A2'), { font: aptos(11, true), fill: F.blue });
+            ['B2', 'C2', 'D2', 'E2'].forEach(addr => {
+                setCellStyle(ws3.getCell(addr), { font: aptos(11, false), fill: F.blue });
+            });
+
+            ws3.getCell('F2').value = '/100 NOT';
+            setCellStyle(ws3.getCell('F2'), { font: aptos(11, false), fill: F.peach });
+
+            ws3.getCell('G2').value = 'HARF NOTU';
+            setCellStyle(ws3.getCell('G2'), { font: aptos(11, false), fill: F.pink });
+
+            ws3.getCell('H2').value = instrText;
+            setCellStyle(ws3.getCell('H2'), { font: aptos(11, false), alignment: { horizontal: 'center' } });
+
+            ws3.getCell('H3').value = 'İMZA: ';
+            setCellStyle(ws3.getCell('H3'), { font: aptos(11, false), alignment: { horizontal: 'left', vertical: 'middle' } });
+
+            // Öğrenci listesi (Not ve Harf Notu sütunları hocalar doldursun diye boş)
+            state.students.forEach((st, i) => {
+                const r = 3 + i;
+                ws3.getRow(r).height = 15.75;
+                ws3.getCell(`A${r}`).value = st.name;
+                setCellStyle(ws3.getCell(`A${r}`), { font: arial(11, false) });
+                setCellStyle(ws3.getCell(`F${r}`), { font: arial(11, false), alignment: { horizontal: 'center', vertical: 'middle' } });
+                setCellStyle(ws3.getCell(`G${r}`), { font: arial(11, false), alignment: { horizontal: 'center', vertical: 'middle' } });
+            });
+
+            const buffer = await wb.xlsx.writeBuffer();
+            const blob = new Blob([buffer], {
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            });
+            downloadBlob(blob, outFilename);
+        } catch (err) {
+            console.error('ExcelJS export error:', err);
+            alert('Excel oluşturulurken bir hata oluştu: ' + err.message);
+        } finally {
+            exportExcelBtn.disabled = false;
+            exportExcelBtn.textContent = origBtnText;
+        }
+    }
+
+    // Çevrimdışı yedek (ExcelJS CDN erişilemezse)
+    function exportSonNotExcelFallback(outFilename) {
+        if (typeof XLSX === 'undefined') {
+            alert('Excel kütüphaneleri yüklenemedi. İnternet bağlantınızı kontrol edin.');
+            return;
+        }
         const termCourse = `${state.term || ''}\n${state.course || ''}`.trim();
         const instrText = `DERS YÜRÜTÜCÜSÜ: ${state.instructor || ''}`;
         const dateText = `TARİH: ${state.date || ''}`;
 
-        /* 1) ARA DEĞ. VE FİNAL BİRLEŞTİRME */
         const ws1Data = [
-            [
-                'TOBB EKONOMİ VE TEKNOLOJİ ÜNİVERSİTESİ - MİMARLIK VE TASARIM FAKÜLTESİ / GÖRSEL İLETİŞİM TASARIMI DEĞERLENDİRME KRİTERİ FORMU',
-                '', '', '', 'SON PUAN NOTLANDIRMASI', termCourse, '', '', '', '', '', dateText, ''
-            ],
-            [
-                'B ve C SÜTUNUNA ARA DEĞERLENDİRME AĞIRLIK YÜZDESİNİ,\nD SÜTUNUNA FİNAL TESLİM/ JURİ AĞIRLIK YÜZDESİNİ YAZINIZ!',
-                state.weights[0], state.weights[1], state.weights[2], 'TOPLAM', 'HARF NOTU', instrText
-            ],
-            [
-                'Öğrenci değerlendirme puanları 100 üzerinden yazılmalıdır.',
-                state.labels[0], state.labels[1], state.labels[2], '', '', 'İMZA: '
-            ]
+            ['TOBB EKONOMİ VE TEKNOLOJİ ÜNİVERSİTESİ - MİMARLIK VE TASARIM FAKÜLTESİ / GÖRSEL İLETİŞİM TASARIMI DEĞERLENDİRME KRİTERİ FORMU', '', '', '', 'SON PUAN NOTLANDIRMASI ', termCourse, '', '', '', '', '', dateText, ''],
+            ['B ve C SÜTUNUNA ARA DEĞERLENDİRME AĞIRLIK YÜZDESİNİ,\nD SÜTUNUNA FİNAL TESLİM/ JURİ AĞIRLIK YÜZDESİNİ YAZINIZ!', state.weights[0], state.weights[1], state.weights[2], 'TOPLAM', 'HARF NOTU', instrText],
+            ['Öğrenci değerlendirme puanları 100 üzerinden yazılmalıdır.', state.labels[0], state.labels[1], state.labels[2], '', '', 'İMZA: ']
         ];
-
         state.students.forEach((st, i) => {
             const r = 4 + i;
-            ws1Data.push([
-                st.name, st.m1, st.m2, st.m3,
-                { f: `B${r}*($B$2/100)+C${r}*($C$2/100)+D${r}*($D$2/100)` },
-                { f: letterFormula(`E${r}`) }
-            ]);
+            ws1Data.push([st.name, st.m1, st.m2, st.m3, { f: `B${r}*($B$2/100)+C${r}*($C$2/100)+D${r}*($D$2/100)` }, { f: letterFormula(`E${r}`) }]);
         });
-
         const ws1 = XLSX.utils.aoa_to_sheet(ws1Data);
-        ws1['!merges'] = [
-            { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
-            { s: { r: 0, c: 5 }, e: { r: 0, c: 8 } },
-            { s: { r: 0, c: 11 }, e: { r: 0, c: 12 } }
-        ];
-        ws1['!cols'] = [{ wch: 30 }, { wch: 24 }, { wch: 24 }, { wch: 26 }, { wch: 14 }, { wch: 14 }, { wch: 34 }];
-        ws1['!rows'] = [{ hpt: 44 }, { hpt: 42 }, { hpt: 40 }];
+        ws1['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 3 } }, { s: { r: 0, c: 5 }, e: { r: 0, c: 8 } }, { s: { r: 0, c: 11 }, e: { r: 0, c: 12 } }];
 
-        /* 2) AĞIRLIKLI HOCA JURİ DEĞ. */
         const totalJury = 1 + state.juryMembers.length;
-        const juryHeaders = [];
-        for (let i = 0; i < MAX_JURY; i++) {
-            juryHeaders.push(state.juryMembers[i] || `KATILIMCI HOCA ${i + 1}`);
-        }
-
+        const juryHeaders = Array.from({ length: MAX_JURY }, (_, i) => state.juryMembers[i] || `KATILIMCI HOCA ${i + 1}`);
         const ws2Data = [
-            [
-                'TOBB EKONOMİ VE TEKNOLOJİ ÜNİVERSİTESİ - MİMARLIK VE TASARIM FAKÜLTESİ / GÖRSEL İLETİŞİM TASARIMI DEĞERLENDİRME KRİTERİ FORMU',
-                '', '', '', '', 'FİNAL JÜRİ AĞIRLIKLI HOCA DEĞERLENDİRMESİ', '', '', '', '',
-                'ÖNEMLİ! SAĞDAKİ KAREYE KAÇ HOCA KATILDIĞINI YAZIN (DERSİN HOCASI DAHİL)', '', '',
-                totalJury, `${state.term || ''} ${state.course || ''}`.trim(), '', '', '', '', '', dateText
-            ],
-            [
-                'TÜM NOTLAR 100 ÜZERİNDENDİR.',
-                `${state.instructor || 'DERS YÜRÜTÜCÜSÜ'} (DERS YÜRÜTÜCÜSÜ) - ${state.instructorMult}x ağırlık`,
-                ...juryHeaders, 'TOPLAM', 'HARF NOTU', instrText, '', ''
-            ]
+            ['TOBB EKONOMİ VE TEKNOLOJİ ÜNİVERSİTESİ - MİMARLIK VE TASARIM FAKÜLTESİ / GÖRSEL İLETİŞİM TASARIMI DEĞERLENDİRME KRİTERİ FORMU', '', '', '', '', 'FİNAL JÜRİ AĞIRLIKLI HOCA DEĞERLENDİRMESİ ', '', '', '', '', 'ÖNEMLİ! \nSAĞDAKİ KAREYE \nKAÇ HOCA KATILDIĞINI YAZIN (DERSİN HOCASI DAHİL)', '', '', totalJury, `${state.term || ''}  ${state.course || ''}`.trim(), '', '', '', '', '', dateText],
+            ['TÜM NOTLAR 100 ÜZERİNDENDİR.', `${state.instructor || 'DERS YÜRÜTÜCÜSÜ'} (DERS YÜRÜTÜCÜSÜ) notu ${state.instructorMult} kat ağırlıktadır.`, ...juryHeaders, 'TOPLAM', 'HARF NOTU', instrText, '', '']
         ];
-
         state.students.forEach((st, i) => {
             const r = 3 + i;
-            const scoresRow = [];
-            for (let j = 0; j < MAX_JURY; j++) {
-                scoresRow.push(j < state.juryMembers.length ? (st.jScores[j] ?? 0) : null);
-            }
-            const row = [
-                st.name, st.jInstructor ?? 0, ...scoresRow,
-                { f: `(((B${r}*${state.instructorMult})+SUM(C${r}:N${r}))/$N$1)` },
-                { f: letterFormula(`O${r}`) }
-            ];
+            const scoresRow = Array.from({ length: MAX_JURY }, (_, j) => (j < state.juryMembers.length ? (st.jScores[j] ?? 0) : null));
+            const row = [st.name, st.jInstructor ?? 0, ...scoresRow, { f: `(((B${r}*${state.instructorMult})+SUM(C${r}:N${r}))/$N$1)` }, { f: letterFormula(`O${r}`) }];
             if (i === 0) row.push('İMZA: ');
             ws2Data.push(row);
         });
-
         const ws2 = XLSX.utils.aoa_to_sheet(ws2Data);
-        ws2['!merges'] = [
-            { s: { r: 0, c: 0 }, e: { r: 0, c: 4 } },
-            { s: { r: 0, c: 5 }, e: { r: 0, c: 9 } },
-            { s: { r: 0, c: 10 }, e: { r: 0, c: 12 } },
-            { s: { r: 1, c: 16 }, e: { r: 1, c: 18 } },
-            { s: { r: 2, c: 16 }, e: { r: 4, c: 18 } }
-        ];
-        ws2['!cols'] = [{ wch: 26 }, { wch: 28 }, ...Array(MAX_JURY).fill({ wch: 20 }), { wch: 12 }, { wch: 12 }, { wch: 26 }];
-        ws2['!rows'] = [{ hpt: 48 }, { hpt: 42 }];
 
-        /* 3) BOŞ -FİNAL JÜRİSİ - HOCALARA */
         const ws3Data = [
-            [
-                'TOBB EKONOMİ VE TEKNOLOJİ ÜNİVERSİTESİ - MİMARLIK VE TASARIM FAKÜLTESİ / GÖRSEL İLETİŞİM TASARIMI JÜRİ DEĞERLENDİRMESİ',
-                '', '', '', '', 'FİNAL JÜRİ DEĞERLENDİRMESİ', '', '',
-                `${state.term || ''} ${state.course || ''}`.trim(), '', '', '', dateText, ''
-            ],
+            ['TOBB EKONOMİ VE TEKNOLOJİ ÜNİVERSİTESİ - MİMARLIK VE TASARIM FAKÜLTESİ / GÖRSEL İLETİŞİM TASARIMI JÜRİ DEĞERLENDİRMESİ', '', '', '', '', 'FİNAL JÜRİ DEĞERLENDİRMESİ ', '', '', `${state.term || ''}  ${state.course || ''}`.trim(), '', '', '', dateText, ''],
             ['Öğrenci Ad - Soyad', '', '', '', '', '/100 NOT', 'HARF NOTU', instrText, '', '', '', '']
         ];
-
         state.students.forEach((st, i) => {
             const row = [st.name, '', '', '', '', '', ''];
             if (i === 0) row.push('İMZA: ');
             ws3Data.push(row);
         });
-
         const ws3 = XLSX.utils.aoa_to_sheet(ws3Data);
-        ws3['!merges'] = [
-            { s: { r: 0, c: 0 }, e: { r: 0, c: 4 } },
-            { s: { r: 0, c: 5 }, e: { r: 0, c: 7 } },
-            { s: { r: 0, c: 8 }, e: { r: 0, c: 11 } },
-            { s: { r: 0, c: 12 }, e: { r: 0, c: 13 } },
-            { s: { r: 1, c: 7 }, e: { r: 1, c: 11 } },
-            { s: { r: 2, c: 7 }, e: { r: 3, c: 11 } }
-        ];
-        ws3['!cols'] = [{ wch: 28 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 14 }, { wch: 14 }, { wch: 30 }];
-        ws3['!rows'] = [{ hpt: 42 }, { hpt: 28 }];
 
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws1, 'ARA DEĞ. VE FİNAL BİRLEŞTİRME');
         XLSX.utils.book_append_sheet(wb, ws2, 'AĞIRLIKLI HOCA JURİ DEĞ.');
         XLSX.utils.book_append_sheet(wb, ws3, 'BOŞ -FİNAL JÜRİSİ - HOCALARA');
-
-        const safeCourse = (state.course || 'GIT').replace(/[^a-zA-Z0-9ğüşöçıİĞÜŞÖÇ_-]+/g, '_');
-        XLSX.writeFile(wb, `TOBB_ETU_${safeCourse}_Son_Not.xlsx`);
+        XLSX.writeFile(wb, outFilename);
     }
 
     exportExcelBtn.addEventListener('click', exportSonNotExcel);
