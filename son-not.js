@@ -176,25 +176,29 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
 
-    function parseCSVLine(line) {
-        const result = [];
-        let current = '', inQuotes = false;
-        for (let i = 0; i < line.length; i++) {
-            const ch = line[i];
-            if (inQuotes) {
-                if (ch === '"') {
-                    if (line[i + 1] === '"') { current += '"'; i++; }
-                    else inQuotes = false;
-                } else current += ch;
-            } else {
-                if (ch === '"') inQuotes = true;
-                else if (ch === ',') { result.push(current); current = ''; }
-                else current += ch;
-            }
+    // CSV'yi oku: BOM'u atar, ; ya da , ayracını tanır, tırnak içindeki virgül ve satır sonlarını korur
+    function parseCSV(text) {
+        text = String(text || '').replace(/^\uFEFF/, '');
+        const first = text.split(/\r?\n/, 1)[0] || '';
+        const delim = first.split(';').length > first.split(',').length ? ';' : ',';
+        const rows = [];
+        let row = [], cur = '', q = false;
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
+            if (q) {
+                if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+                else cur += ch;
+            } else if (ch === '"') q = true;
+            else if (ch === delim) { row.push(cur); cur = ''; }
+            else if (ch === '\n' || ch === '\r') {
+                if (ch === '\r' && text[i + 1] === '\n') i++;
+                row.push(cur); rows.push(row); row = []; cur = '';
+            } else cur += ch;
         }
-        result.push(current);
-        return result;
+        row.push(cur); rows.push(row);
+        return rows.filter(r => r.some(c => c.trim()));
     }
+    const nameKey = n => String(n || '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim();
 
     function updateStatusBadge() {
         if (activeSubtab === 'merge') {
@@ -262,9 +266,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!file) return;
         const reader = new FileReader();
         reader.onload = ev => {
-            const lines = ev.target.result.split(/\r?\n/).filter(l => l.trim());
-            if (lines.length < 2) { alert('CSV boş veya geçersiz.'); return; }
-            const headers = parseCSVLine(lines[0]).map(h => h.trim().toLowerCase());
+            const rows = parseCSV(ev.target.result);
+            if (rows.length < 2) { alert('CSV boş veya geçersiz.'); return; }
+            const headers = rows[0].map(h => h.trim().toLocaleLowerCase('tr'));
             const adIdx = headers.findIndex(h => h === 'ad');
             const soyadIdx = headers.findIndex(h => h === 'soyad');
             const noIdx = headers.findIndex(h => h === 'numara');
@@ -272,22 +276,34 @@ document.addEventListener('DOMContentLoaded', () => {
                 alert('"Ad" ve "Soyad" sütunları bulunamadı.');
                 return;
             }
-            let added = 0, skipped = 0;
-            for (let i = 1; i < lines.length; i++) {
-                const cols = parseCSVLine(lines[i]);
-                const fullName = `${(cols[adIdx] || '').trim()} ${(cols[soyadIdx] || '').trim()}`.trim();
+            // Liste CSV'deki sıraya göre kurulur; zaten ekli olanlar notlarıyla birlikte yerine taşınır.
+            const byKey = new Map(state.students.map(s => [nameKey(s.name), s]));
+            const ordered = [], seen = new Set();
+            let added = 0, existing = 0, dup = 0;
+            for (let i = 1; i < rows.length; i++) {
+                const cols = rows[i];
+                const fullName = `${(cols[adIdx] || '').trim()} ${(cols[soyadIdx] || '').trim()}`.replace(/\s+/g, ' ').trim();
                 const no = noIdx !== -1 ? (cols[noIdx] || '').trim() : '';
                 if (!fullName) continue;
-                if (state.students.some(s => s.name.toLocaleLowerCase('tr') === fullName.toLocaleLowerCase('tr'))) {
-                    skipped++;
-                    continue;
-                }
-                state.students.push(createStudent(fullName, no));
-                added++;
+                const k = nameKey(fullName);
+                if (seen.has(k)) { dup++; continue; }
+                seen.add(k);
+                let st = byKey.get(k);
+                if (st) { if (!st.no && no) st.no = no; existing++; }
+                else { st = createStudent(fullName, no); added++; }
+                ordered.push(st);
             }
+            // CSV'deki öğrenciler blok halinde, zaten listede olan ilk eşleşmenin yerine konur; eşleşme yoksa sona eklenir
+            const firstHit = state.students.findIndex(s => seen.has(nameKey(s.name)));
+            const others = state.students.filter(s => !seen.has(nameKey(s.name)));
+            const at = firstHit === -1 ? others.length : state.students.slice(0, firstHit).filter(s => !seen.has(nameKey(s.name))).length;
+            state.students = [...others.slice(0, at), ...ordered, ...others.slice(at)];
             saveState();
             renderAll();
-            alert(`${added} öğrenci eklendi` + (skipped ? `, ${skipped} öğrenci zaten kayıtlı.` : '.'));
+            alert(`${added} öğrenci eklendi` +
+                  (existing ? `, ${existing} öğrenci zaten listedeydi` : '') +
+                  (dup ? `, CSV'de ${dup} tekrar eden satır atlandı` : '') +
+                  '. Liste CSV\'deki sıraya göre düzenlendi.');
         };
         reader.readAsText(file, 'UTF-8');
         csvInput.value = '';
