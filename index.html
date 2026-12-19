@@ -1,341 +1,936 @@
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#151726" />
-    <title>GİT • Not ve Değerlendirme Araçları</title>
+/* --------------------------------------------------------
+   Proje Değerlendirme Sistemi – Tam Sürüm (wrapText + %)
+   -------------------------------------------------------- */
+document.addEventListener('DOMContentLoaded', () => {
 
-    <!-- GİT Kimlik Fontları: DM Sans & Space Grotesk -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
+    /* === DOM === */
+    const evaluationTypeInput   = document.getElementById('evaluationType');
+    const courseCodeInput       = document.getElementById('courseCode');
+    const instructorNameInput   = document.getElementById('instructorName');
+    const dynamicTableTitleDiv  = document.getElementById('dynamicTableTitle');
 
-    <!-- Stil dosyası -->
-    <link rel="stylesheet" href="style.css?v=3" />
+    const numProjectsInput      = document.getElementById('numProjects');
+    const setConfigButton       = document.getElementById('setConfigButton');
+    const namesConfigSection    = document.getElementById('namesConfigSection');
+    const projectNamesContainer = document.getElementById('projectNamesContainer');
+    const criteriaNamesContainer= document.getElementById('criteriaNamesContainer');
+    const saveNamesButton       = document.getElementById('saveNamesButton');
 
-    <!-- SheetJS (XLSX) Excel'e aktarım için -->
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-    <script>
-    if (typeof XLSX === 'undefined') {
-        document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.19.3/xlsx.full.min.js"><\/script>');
+    const studentNameInput      = document.getElementById('studentNameInput');
+    const addStudentButton      = document.getElementById('addStudentButton');
+
+    const gradingTableContainer = document.getElementById('gradingTableContainer');
+    const classSuccessStatsDiv  = document.getElementById('classSuccessStats');
+
+    const saveDataButton        = document.getElementById('saveDataButton');
+    const loadDataButton        = document.getElementById('loadDataButton');
+    const clearDataButton       = document.getElementById('clearDataButton');
+
+    const exportExcelButton     = document.getElementById('exportExcelButton');
+
+    const masterFillSection     = document.getElementById('masterFillSection');
+    const masterFillButton      = document.getElementById('masterFillButton');
+
+    const NOISE = 10;  // sabit gürültü aralığı ±10
+
+
+    /* === GLOBAL === */
+    let projectNames = [];
+    let criteriaNames = [];   // { name, dc, pc }
+    let students = [];
+
+
+    /* === Yardımcı: tablo başlığı === */
+    function updateDynamicTitle () {
+        const parts = [`Değerlendirme: ${evaluationTypeInput.value}`];
+        if (courseCodeInput.value.trim())
+            parts.push(`Ders: ${courseCodeInput.value.trim()}`);
+        if (instructorNameInput.value.trim())
+            parts.push(`Öğr. Gör.: ${instructorNameInput.value.trim()}`);
+
+        dynamicTableTitleDiv.innerHTML = parts.join(
+            ' <span class="title-separator">|</span> '
+        );
+        dynamicTableTitleDiv.style.display = parts.length ? 'block' : 'none';
     }
-    if (typeof XLSX === 'undefined') {
-        document.write('<script src="xlsx.full.min.js"><\/script>');
+    evaluationTypeInput.addEventListener('change', updateDynamicTitle);
+    courseCodeInput     .addEventListener('input', updateDynamicTitle);
+    instructorNameInput .addEventListener('input', updateDynamicTitle);
+
+
+    /* === Yapılandırma === */
+    setConfigButton.addEventListener('click', () => {
+        // Kriter sayısı elle girilmez; seçilen dersin bilgi paketinden gelir
+        const p = +numProjectsInput.value, c = criteriaNames.length;
+        if (!c) { alert('Önce Ders Bilgi Paketinden bir ders seçin.'); courseSelect.focus(); return; }
+        if (p < 1) { alert('Proje sayısı en az 1 olmalı.'); return; }
+
+        // Proje inputları
+        projectNamesContainer.innerHTML = '<h4>Proje İsimleri</h4>';
+        for (let i = 0; i < p; i++) {
+            const val = projectNames[i] ?? `Proje ${i+1}`;
+            projectNamesContainer.innerHTML +=
+                `<div><label>Proje ${i+1}:</label>
+                  <input id="projectName${i}" type="text" value="${val}"></div>`;
+        }
+
+        // Kriter inputları
+        criteriaNamesContainer.innerHTML = '<h4>Kriter İsimleri</h4>';
+        for (let i = 0; i < c; i++) {
+            const saved = criteriaNames[i] ?? {name:`Kriter ${i+1}`, dc:1, pc:1};
+            let dc='', pc='';
+            for (let j=1;j<=14;j++){
+                dc += `<option ${j===saved.dc?'selected':''}>${j}</option>`;
+                pc += `<option ${j===saved.pc?'selected':''}>${j}</option>`;
+            }
+            criteriaNamesContainer.innerHTML +=
+              `<div class="criterion-config-item">
+                 <label class="criteria-item-label">Kriter ${i+1}:</label>
+                 <input id="criteriaName${i}" class="criteria-item-name-input" value="${saved.name}">
+                 <label class="criteria-item-dcpc-label">DÇ:</label>
+                 <select id="criteriaDC${i}" class="criteria-item-select">${dc}</select>
+                 <label class="criteria-item-dcpc-label">PÇ:</label>
+                 <select id="criteriaPC${i}" class="criteria-item-select">${pc}</select>
+               </div>`;
+        }
+
+        namesConfigSection.style.display = 'block';
+        updatePlaceholder();
+        renderTable();
+    });
+
+    saveNamesButton.addEventListener('click', () => {
+        const p = +numProjectsInput.value, c = criteriaNames.length;
+
+        projectNames = [];
+        for (let i=0;i<p;i++)
+            projectNames.push(
+                document.getElementById(`projectName${i}`).value.trim() || `Proje ${i+1}`);
+
+        criteriaNames = [];
+        for (let i=0;i<c;i++)
+            criteriaNames.push({
+                name: document.getElementById(`criteriaName${i}`).value.trim() || `Kriter ${i+1}`,
+                dc  : +document.getElementById(`criteriaDC${i}`).value,
+                pc  : +document.getElementById(`criteriaPC${i}`).value
+            });
+
+        // Öğrenci notlarını yeni yapıya uyarlama
+        students.forEach(st=>{
+            const newG={};
+            projectNames.forEach(p=>{
+                newG[p]={}; criteriaNames.forEach(cr=>newG[p][cr.name]=0);
+            });
+            for(const op in st.grades)
+              for(const oc in st.grades[op])
+                if(newG[op]?.[oc]!==undefined) newG[op][oc]=st.grades[op][oc];
+            st.grades=newG;
+        });
+
+        alert('İsimler güncellendi.');
+        renderTable();
+    });
+
+
+    /* === Öğrenci === */
+    addStudentButton.addEventListener('click', ()=>{
+        if(!projectNames.length||!criteriaNames.length){
+            alert('Önce yapılandırmayı tamamlayın.'); return;
+        }
+        const name = studentNameInput.value.trim();
+        if(!name){alert('İsim boş.');return;}
+        if(students.some(s=>nameKey(s.name)===nameKey(name))){alert('Öğrenci ekli.');return;}
+
+        const st={id:Date.now().toString(), name, no:'', grades:{}};
+        projectNames.forEach(p=>{
+            st.grades[p]={};
+            criteriaNames.forEach(c=>st.grades[p][c.name]=0);
+        });
+        students.push(st);
+        studentNameInput.value='';
+        renderTable();
+    });
+
+    /* === Alfabetik Sıralama === */
+    document.getElementById('sortStudentsButton').addEventListener('click', () => {
+        if (!students.length) return;
+        students.sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+        renderTable();
+    });
+
+    /* === CSV'den Öğrenci Yükle === */
+    const csvFileInput    = document.getElementById('csvFileInput');
+    const csvImportButton = document.getElementById('csvImportButton');
+
+    csvImportButton.addEventListener('click', () => {
+        if (!projectNames.length || !criteriaNames.length) {
+            alert('Önce yapılandırmayı tamamlayın.'); return;
+        }
+        csvFileInput.click();
+    });
+
+    csvFileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const rows = parseCSV(ev.target.result);
+            if (rows.length < 2) { alert('CSV boş veya geçersiz.'); return; }
+
+            // Başlık satırı
+            const headers = rows[0].map(h => h.trim().toLocaleLowerCase('tr'));
+            const adIdx    = headers.findIndex(h => h === 'ad');
+            const soyadIdx = headers.findIndex(h => h === 'soyad');
+            const noIdx    = headers.findIndex(h => h === 'numara');
+
+            if (adIdx === -1 || soyadIdx === -1) {
+                alert('"Ad" ve "Soyad" sütunları bulunamadı.'); return;
+            }
+
+            // Liste CSV'deki sıraya göre kurulur. Zaten ekli olan öğrenciler notlarıyla
+            // birlikte CSV'deki yerlerine taşınır; CSV'de olmayanlar listenin sonunda kalır.
+            const byKey = new Map(students.map(s => [nameKey(s.name), s]));
+            const ordered = [], seen = new Set();
+            let added = 0, existing = 0, dup = 0;
+            for (let i = 1; i < rows.length; i++) {
+                const cols  = rows[i];
+                const ad    = (cols[adIdx]    || '').trim();
+                const soyad = (cols[soyadIdx] || '').trim();
+                const no    = noIdx !== -1 ? (cols[noIdx] || '').trim() : '';
+                if (!ad && !soyad) continue;
+
+                const fullName = `${ad} ${soyad}`.replace(/\s+/g, ' ').trim();
+                const k = nameKey(fullName);
+                if (seen.has(k)) { dup++; continue; }
+                seen.add(k);
+
+                let st = byKey.get(k);
+                if (st) {
+                    if (!st.no && no) st.no = no;
+                    existing++;
+                } else {
+                    st = { id: Date.now().toString() + '_' + i, name: fullName, no, grades: {} };
+                    projectNames.forEach(p => {
+                        st.grades[p] = {};
+                        criteriaNames.forEach(c => st.grades[p][c.name] = 0);
+                    });
+                    added++;
+                }
+                ordered.push(st);
+            }
+            // CSV'deki öğrenciler blok halinde, zaten listede olan ilk eşleşmenin yerine konur; eşleşme yoksa sona eklenir
+            const firstHit = students.findIndex(s => seen.has(nameKey(s.name)));
+            const others = students.filter(s => !seen.has(nameKey(s.name)));
+            const at = firstHit === -1 ? others.length : students.slice(0, firstHit).filter(s => !seen.has(nameKey(s.name))).length;
+            students = [...others.slice(0, at), ...ordered, ...others.slice(at)];
+
+            renderTable();
+            alert(`${added} öğrenci eklendi` +
+                  (existing ? `, ${existing} öğrenci zaten listedeydi` : '') +
+                  (dup ? `, CSV'de ${dup} tekrar eden satır atlandı` : '') +
+                  '. Liste CSV\'deki sıraya göre düzenlendi.');
+        };
+        reader.readAsText(file, 'UTF-8');
+        csvFileInput.value = '';  // aynı dosya tekrar seçilebilsin
+    });
+
+    // CSV'yi oku: BOM'u atar, ; ya da , ayracını tanır, tırnak içindeki virgül ve satır sonlarını korur
+    function parseCSV(text) {
+        text = String(text || '').replace(/^\uFEFF/, '');
+        const first = text.split(/\r?\n/, 1)[0] || '';
+        const delim = first.split(';').length > first.split(',').length ? ';' : ',';
+        const rows = [];
+        let row = [], cur = '', q = false;
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
+            if (q) {
+                if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+                else cur += ch;
+            } else if (ch === '"') q = true;
+            else if (ch === delim) { row.push(cur); cur = ''; }
+            else if (ch === '\n' || ch === '\r') {
+                if (ch === '\r' && text[i + 1] === '\n') i++;
+                row.push(cur); rows.push(row); row = []; cur = '';
+            } else cur += ch;
+        }
+        row.push(cur); rows.push(row);
+        return rows.filter(r => r.some(c => c.trim()));
     }
-    </script>
+    const nameKey = n => String(n || '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim();
 
-    <!-- ExcelJS (Son Not Excel'ini renk, font ve birleştirme stilleriyle birebir aktarmak için) -->
-    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-    <script>
-    if (typeof ExcelJS === 'undefined') {
-        document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"><\/script>');
+
+    /* === Ders Bilgi Paketinden Kriter Yükle (gömülü veri) === */
+    const COURSES_DB = [{"code": "GİT 101", "name": "Temel Tasarım I", "criteria": [{"name": "Kompozisyon", "dc": 1, "pc": 1}, {"name": "İşçilik", "dc": 2, "pc": 4}, {"name": "Özgünlük", "dc": 3, "pc": 5}, {"name": "Estetik", "dc": 4, "pc": 7}]}, {"code": "GİT 106", "name": "Görsel İletişim Tasarımının Sosyolojik Temelleri", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 1}, {"name": "Bağlam", "dc": 2, "pc": 2}, {"name": "Yorumlama", "dc": 3, "pc": 10}, {"name": "İlişkilendirme", "dc": 4, "pc": 10}, {"name": "Eleştirel Yaklaşım", "dc": 5, "pc": 11}]}, {"code": "GİT 410", "name": "Portfolyo Tasarımı ve Sunu Teknikleri", "criteria": [{"name": "Üretim Kalitesi", "dc": 1, "pc": 4}, {"name": "Strateji", "dc": 2, "pc": 8}, {"name": "Kürasyon", "dc": 3, "pc": 11}, {"name": "Sunum Kalitesi", "dc": 4, "pc": 12}]}, {"code": "GRT 418", "name": "İletişim Hukuku ve Etiği", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 3}, {"name": "İlişkilendirme", "dc": 2, "pc": 3}, {"name": "İnceleme", "dc": 3, "pc": 3}, {"name": "Eleştirel Çözümleme", "dc": 4, "pc": 11}, {"name": "Dijital Farkındalık", "dc": 5, "pc": 14}]}, {"code": "GRT 422", "name": "Tasarım Stüdyosu VI", "criteria": [{"name": "Konsept Özgünlüğü", "dc": 1, "pc": 5}, {"name": "Üretim Kalitesi", "dc": 2, "pc": 6}, {"name": "Süreç Yönetimi", "dc": 3, "pc": 8}, {"name": "Eleştirel Yaklaşım", "dc": 4, "pc": 11}, {"name": "Sunum Kalitesi", "dc": 5, "pc": 12}]}, {"code": "GRT 407", "name": "Hareketli Grafik Tasarımı", "criteria": [{"name": "Format Hakimiyeti", "dc": 1, "pc": 2}, {"name": "Yazılım Becerisi", "dc": 2, "pc": 4}, {"name": "Canlandırma", "dc": 3, "pc": 6}, {"name": "Kurgusal Estetik", "dc": 4, "pc": 7}]}, {"code": "GİT 423", "name": "Web Tasarımı", "criteria": [{"name": "Teknik Uyum", "dc": 1, "pc": 2}, {"name": "Araç Hakimiyeti", "dc": 2, "pc": 4}, {"name": "Arayüz Estetiği", "dc": 3, "pc": 7}, {"name": "Planlama", "dc": 4, "pc": 8}]}, {"code": "GRT 405", "name": "Reklam Tasarımı", "criteria": [{"name": "Etik Uygunluk", "dc": 2, "pc": 3}, {"name": "Konsept", "dc": 3, "pc": 5}, {"name": "Tasarım Becerisi", "dc": 4, "pc": 6}, {"name": "Strateji", "dc": 5, "pc": 8}, {"name": "Analiz", "dc": 6, "pc": 11}]}, {"code": "GRT 421", "name": "Tasarım Stüdyosu V", "criteria": [{"name": "Konsept", "dc": 1, "pc": 5}, {"name": "Üretim", "dc": 2, "pc": 6}, {"name": "Süreç Yönetimi", "dc": 3, "pc": 8}, {"name": "Kritik", "dc": 4, "pc": 11}, {"name": "Sunum", "dc": 5, "pc": 12}]}, {"code": "GİT 317", "name": "Yapay Zeka Destekli Sayısal Video Kurgu", "criteria": [{"name": "Teknik Hakimiyet", "dc": 1, "pc": 2}, {"name": "Yazılım Kullanımı", "dc": 2, "pc": 4}, {"name": "Ritim ve Akış", "dc": 3, "pc": 6}, {"name": "YZ Entegrasyonu", "dc": 4, "pc": 13}, {"name": "Etik", "dc": 5, "pc": 14}]}, {"code": "GRT 304", "name": "Ambalaj Tasarımı", "criteria": [{"name": "Teknik", "dc": 1, "pc": 4}, {"name": "Görselleştirme", "dc": 2, "pc": 6}, {"name": "Form ve İşlev", "dc": 3, "pc": 7}, {"name": "Proje Yönetimi", "dc": 4, "pc": 8}]}, {"code": "GRT 322", "name": "Tasarım Stüdyosu IV", "criteria": [{"name": "Uygulama Becerisi", "dc": 1, "pc": 4}, {"name": "Konsept", "dc": 2, "pc": 5}, {"name": "Uygulanabilirlik", "dc": 3, "pc": 6}, {"name": "Süreç Yönetimi", "dc": 4, "pc": 8}, {"name": "Stil Tutarlılığı", "dc": 5, "pc": 11}]}, {"code": "GİT 309", "name": "3D Modelleme", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Modelleme", "dc": 2, "pc": 4}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "Render Estetiği", "dc": 4, "pc": 7}]}, {"code": "GRT 313", "name": "Sanat ve Tasarım Tarihi", "criteria": [{"name": "Tarihsel Bilgi", "dc": 1, "pc": 1}, {"name": "Tarihsel Bağlam", "dc": 2, "pc": 10}, {"name": "Estetik Bağlam", "dc": 3, "pc": 9}, {"name": "Kültürel Okuma", "dc": 4, "pc": 10}, {"name": "Analiz", "dc": 5, "pc": 11}]}, {"code": "GRT 303", "name": "Masaüstü Yayıncılık", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Mizanpaj", "dc": 2, "pc": 4}, {"name": "Hiyerarşi", "dc": 3, "pc": 6}, {"name": "Editoryal Estetik", "dc": 4, "pc": 7}]}, {"code": "GRT 321", "name": "Tasarım Stüdyosu III", "criteria": [{"name": "Uygulama", "dc": 1, "pc": 4}, {"name": "Konsept", "dc": 2, "pc": 5}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "Süreç Yönetimi", "dc": 4, "pc": 8}, {"name": "Bağlam", "dc": 5, "pc": 11}]}, {"code": "GİT 204", "name": "Tipografi", "criteria": [{"name": "Kuram", "dc": 1, "pc": 1}, {"name": "Teknik Uygulama", "dc": 2, "pc": 4}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "Hiyerarşi", "dc": 4, "pc": 7}]}, {"code": "GİT 212", "name": "Tasarımda Algı", "criteria": [{"name": "Kuram", "dc": 1, "pc": 1}, {"name": "Bağlam", "dc": 2, "pc": 9}, {"name": "İlişkilendirme", "dc": 3, "pc": 10}, {"name": "Analiz", "dc": 4, "pc": 11}]}, {"code": "GİT 222", "name": "Tasarım Stüdyosu II", "criteria": [{"name": "Uygulama", "dc": 1, "pc": 4}, {"name": "Konsept", "dc": 2, "pc": 5}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "İşlev ve Estetik", "dc": 4, "pc": 7}, {"name": "Süreç Yönetimi", "dc": 5, "pc": 8}]}, {"code": "GİT 205", "name": "Temel Fotoğrafçılık", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Araç Hakimiyeti", "dc": 2, "pc": 4}, {"name": "Kompozisyon", "dc": 3, "pc": 6}, {"name": "Fotografik Estetik", "dc": 4, "pc": 7}]}, {"code": "GİT 203", "name": "İllüstrasyon", "criteria": [{"name": "Teknik", "dc": 1, "pc": 4}, {"name": "Konsept", "dc": 2, "pc": 5}, {"name": "Üslup", "dc": 3, "pc": 6}, {"name": "Kompozisyon", "dc": 4, "pc": 7}]}, {"code": "GİT 217", "name": "Bilgisayar Destekli Tasarım I", "criteria": [{"name": "Format Hakimiyeti", "dc": 1, "pc": 2}, {"name": "Yazılım", "dc": 2, "pc": 4}, {"name": "Vektörel Çizim", "dc": 3, "pc": 6}, {"name": "Kompozisyon", "dc": 4, "pc": 7}]}, {"code": "GİT 221", "name": "Tasarım Stüdyosu I", "criteria": [{"name": "Uygulama", "dc": 1, "pc": 4}, {"name": "Konsept", "dc": 2, "pc": 5}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "İşlev ve Estetik", "dc": 4, "pc": 7}, {"name": "Süreç Yönetimi", "dc": 5, "pc": 8}]}, {"code": "GİT 102", "name": "Temel Tasarım II", "criteria": [{"name": "Kuram", "dc": 1, "pc": 1}, {"name": "Uygulama", "dc": 2, "pc": 4}, {"name": "Soyutlama", "dc": 3, "pc": 5}, {"name": "Görselleştirme", "dc": 4, "pc": 6}, {"name": "Kompozisyon", "dc": 5, "pc": 7}]}, {"code": "GİT 119", "name": "Dijital Tasarım ve Yapay Zekaya Giriş", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Yazılım Becerisi", "dc": 2, "pc": 4}, {"name": "YZ Entegrasyonu", "dc": 3, "pc": 13}, {"name": "Etik ve Özgünlük", "dc": 4, "pc": 14}]}, {"code": "GİT 218", "name": "Bilgisayar Destekli Tasarım II", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Yazılım Becerisi", "dc": 2, "pc": 4}, {"name": "Doku Tasarımı", "dc": 3, "pc": 6}, {"name": "Render Estetiği", "dc": 4, "pc": 7}]}, {"code": "BLT 406", "name": "Görsel Efekt Tasarımı", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Yazılım", "dc": 2, "pc": 4}, {"name": "Efekt Tasarımı", "dc": 3, "pc": 6}, {"name": "Kompozisyon", "dc": 4, "pc": 7}]}, {"code": "GİT 313", "name": "İleri Tipografi", "criteria": [{"name": "Teknik Hakimiyet", "dc": 1, "pc": 4}, {"name": "Kavramsal Yaklaşım", "dc": 2, "pc": 5}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "Estetik ve İşlev", "dc": 4, "pc": 7}, {"name": "Kültürel Bağlam", "dc": 5, "pc": 10}]}, {"code": "GİT 414", "name": "Bilgilendirme Tasarımı", "criteria": [{"name": "Uygulama", "dc": 1, "pc": 4}, {"name": "Görselleştirme", "dc": 2, "pc": 6}, {"name": "İşlev ve Estetik", "dc": 3, "pc": 7}, {"name": "Süreç Yönetimi", "dc": 4, "pc": 8}]}, {"code": "GİT 424", "name": "3D Animasyon", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Yazılım Becerisi", "dc": 2, "pc": 4}, {"name": "Canlandırma", "dc": 3, "pc": 6}, {"name": "Sinematik Estetik", "dc": 4, "pc": 7}]}, {"code": "GİT 206", "name": "Görsel Kültür ve Tasarım Eleştirisi", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 1}, {"name": "Çözümleme", "dc": 2, "pc": 10}, {"name": "Kültürel Okuma", "dc": 3, "pc": 10}, {"name": "Estetik Karşılaştırma", "dc": 4, "pc": 9}, {"name": "Eleştirel Değerlendirme", "dc": 5, "pc": 11}]}, {"code": "GİT 307", "name": "Eleştirel Medya Okuryazarlığı", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 2}, {"name": "Çözümleme", "dc": 2, "pc": 10}, {"name": "Doğrulama Yöntemleri", "dc": 3, "pc": 11}, {"name": "Eleştirel Değerlendirme", "dc": 4, "pc": 11}, {"name": "Etik Yaklaşım", "dc": 5, "pc": 3}]}, {"code": "GİT 308", "name": "Bütünleşik Pazarlama İletişimi", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 1}, {"name": "Hedef Kitle Analizi", "dc": 2, "pc": 8}, {"name": "Yaratıcı Strateji", "dc": 3, "pc": 5}, {"name": "Kampanya Planlama", "dc": 4, "pc": 8}, {"name": "Değerlendirme", "dc": 5, "pc": 11}]}, {"code": "GİT 314", "name": "Sürdürülebilir Tasarım", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 1}, {"name": "Çevresel Etki Analizi", "dc": 2, "pc": 11}, {"name": "Malzeme ve Üretim", "dc": 3, "pc": 8}, {"name": "Eleştirel İnceleme", "dc": 4, "pc": 11}, {"name": "Özgün Çözüm", "dc": 5, "pc": 5}]}, {"code": "GİT 418", "name": "Görsel İletişimde Yaratıcı Kodlama", "criteria": [{"name": "Algoritmik Düşünme", "dc": 1, "pc": 4}, {"name": "Görsel Üretim", "dc": 2, "pc": 6}, {"name": "Etkileşim ve Üretkenlik", "dc": 3, "pc": 6}, {"name": "Veri Görselleştirme", "dc": 4, "pc": 7}, {"name": "Proje Geliştirme", "dc": 5, "pc": 8}]}, {"code": "GİT 420", "name": "Tasarımda Topluma Hizmet Uygulamaları", "criteria": [{"name": "İhtiyaç Analizi", "dc": 1, "pc": 8}, {"name": "Kavrama", "dc": 2, "pc": 1}, {"name": "Kapsayıcı Tasarım", "dc": 3, "pc": 7}, {"name": "Proje Yönetimi", "dc": 4, "pc": 8}, {"name": "Etik ve Toplumsal Etki", "dc": 5, "pc": 3}]}];
+
+    const courseSelect = document.getElementById('courseSelect');
+
+    // Dropdown'u doldur
+    COURSES_DB.forEach((c, i) => {
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = c.code + ' \u2014 ' + c.name + ' (' + c.criteria.length + ' kriter)';
+        courseSelect.appendChild(opt);
+    });
+
+    courseSelect.addEventListener('change', () => {
+        const idx = courseSelect.value;
+        if (idx === '') return;
+
+        const course = COURSES_DB[+idx];
+
+        // Kriterleri dersten al
+        criteriaNames = course.criteria.map(c => ({ name: c.name, dc: c.dc, pc: c.pc }));
+
+        // Kayıtlı öğrencilerde yeni dersin kriterleri yoksa 0 ile başlat
+        students.forEach(st => projectNames.forEach(p => {
+            st.grades[p] = st.grades[p] || {};
+            criteriaNames.forEach(c => { st.grades[p][c.name] = st.grades[p][c.name] ?? 0; });
+        }));
+
+        // Yapılandırmayı uygula
+        setConfigButton.click();
+
+        // Input alanlarına değerleri yaz
+        course.criteria.forEach((c, i) => {
+            const nameInput = document.getElementById('criteriaName' + i);
+            const dcSelect  = document.getElementById('criteriaDC' + i);
+            const pcSelect  = document.getElementById('criteriaPC' + i);
+            if (nameInput) nameInput.value = c.name;
+            if (dcSelect)  dcSelect.value  = c.dc;
+            if (pcSelect)  pcSelect.value  = c.pc;
+        });
+
+        alert('"' + course.code + ' — ' + course.name + '" kriterleri yüklendi.\n' + course.criteria.length + ' kriter otomatik dolduruldu.');
+    });
+
+
+    /* === ÖĞRENCİ SİLME FONKSİYONU === */
+    window.deleteStudent = (id) => {
+        // Kullanıcıdan onay al
+        if (!confirm('Bu öğrenciyi ve tüm notlarını kalıcı olarak silmek istediğinize emin misiniz?')) {
+            return; // Eğer "İptal" derse, işlemi durdur
+        }
+        
+        // Öğrenciyi 'students' dizisinden filtreleyerek kaldır
+        students = students.filter(s => s.id !== id);
+        
+        // Tabloyu ve istatistikleri güncelle
+        renderTable();
+    };
+
+    /* === Not Hesabı === */
+    function studentAverage(st){
+        let total=0, proj=0;
+        projectNames.forEach(p=>{
+            let s=0, c=0;
+            criteriaNames.forEach(cr=>{s+=st.grades[p][cr.name]; c++;});
+            if(c){total+=s/c; proj++;}
+        });
+        return proj? total/proj : 0;
     }
-    </script>
-</head>
-<body>
-    <!-- =====================================================================
-         ÜST SEVİYE ANA MENÜ (EN ÜST HİYERARŞİ: 2 ARAÇ SEÇİCİ)
-         ===================================================================== -->
-    <header class="app-topbar">
-        <div class="app-topbar-inner">
-            <div class="app-brand">
-                <div class="app-brand-word">
-                    <b>GİT<span class="app-brand-dot">.</span></b>
-                    <small>Not Araçları</small>
+
+
+    /* === Tablo === */
+    window.updateGrade = (inp,id,p,c)=>{
+        const st=students.find(s=>s.id===id); if(!st)return;
+        let v=+inp.value; if(isNaN(v)||v<0)v=0; if(v>100)v=100;
+        inp.value=v; st.grades[p][c]=v;
+        document.getElementById(`final-${id}`).textContent = studentAverage(st).toFixed(2);
+        classStats();
+    };
+
+
+    /* === TERS HESAPLAMA (Otomatik Doldur) === */
+    function fillStudentGrades(st, target) {
+        const P = projectNames.length;
+        const C = criteriaNames.length;
+        const total = P * C;
+
+        // 1) Rastgele değerler üret: target ± NOISE
+        let vals = [];
+        for (let i = 0; i < total; i++) {
+            const offset = (Math.random() * 2 - 1) * NOISE;
+            vals.push(target + offset);
+        }
+
+        // 2) Ortalamayı hedefe çek
+        let currentAvg = vals.reduce((a, b) => a + b, 0) / total;
+        let diff = target - currentAvg;
+        vals = vals.map(v => v + diff);
+
+        // 3) Clamp [0, 100] ve yuvarlama
+        vals = vals.map(v => Math.round(Math.max(0, Math.min(100, v))));
+
+        // 4) Yuvarlama sonrası ortalama düzeltme
+        let attempts = 0;
+        while (attempts < 50) {
+            let avg = vals.reduce((a, b) => a + b, 0) / total;
+            let err = Math.round((target - avg) * total);
+            if (err === 0) break;
+            let step = err > 0 ? 1 : -1;
+            let count = Math.abs(err);
+            let indices = [...Array(total).keys()].sort(() => Math.random() - 0.5);
+            for (let i = 0; i < Math.min(count, total); i++) {
+                let nv = vals[indices[i]] + step;
+                if (nv >= 0 && nv <= 100) vals[indices[i]] = nv;
+            }
+            attempts++;
+        }
+
+        // 5) Notları öğrenciye yaz
+        let idx = 0;
+        projectNames.forEach(p => {
+            criteriaNames.forEach(cr => {
+                st.grades[p][cr.name] = vals[idx++];
+            });
+        });
+    }
+
+    /* Ana DOLDUR butonu: hedef girilmiş herkesi doldur */
+    masterFillButton.addEventListener('click', () => {
+        const targets = {};  // id → {student, target}
+        let filled = 0;
+
+        students.forEach(st => {
+            const inp = document.getElementById(`target-${st.id}`);
+            if (!inp) return;
+            const val = parseFloat(inp.value);
+            if (isNaN(val) || val < 0 || val > 100) return;
+            targets[st.id] = { st, target: val };
+        });
+
+        if (Object.keys(targets).length === 0) {
+            alert('Hiçbir öğrenciye hedef not girilmemiş.'); return;
+        }
+
+        // Hedef değerlerini sakla
+        const savedTargets = {};
+        for (const id in targets) {
+            savedTargets[id] = targets[id].target;
+            fillStudentGrades(targets[id].st, targets[id].target);
+            filled++;
+        }
+
+        renderTable();
+
+        // Hedef inputları geri yükle
+        for (const id in savedTargets) {
+            const inp = document.getElementById(`target-${id}`);
+            if (inp) inp.value = savedTargets[id];
+        }
+
+        alert(`${filled} öğrencinin notları dağıtıldı.`);
+    });
+
+    function renderTable(){
+        if(!projectNames.length||!criteriaNames.length){updatePlaceholder();classStats();return;}
+        if(!students.length){updatePlaceholder();classStats();return;}
+
+        // ---- YENİ BAŞLIK YAPISI ----
+        let html = '<table><thead><tr><th rowspan="2" class="student-no-col">No</th><th rowspan="2" class="student-name-col">Öğrenci</th>';
+        projectNames.forEach(p=>html+=`<th colspan="${criteriaNames.length}" class="project-header">${p}</th>`);
+        html+='<th rowspan="2" class="final-grade-col">Ortalama</th><th rowspan="2" class="target-header cheat-col">Hedef Not</th><th rowspan="2">İşlem</th></tr><tr>';
+        projectNames.forEach(()=>criteriaNames.forEach(cr=>html+=`<th>${cr.name}</th>`));
+        html+='</tr></thead><tbody>';
+
+        students.forEach(st=>{
+            html+=`<tr><td class="student-no-col">${st.no||''}</td><td class="student-name-col">${st.name}</td>`;
+            projectNames.forEach(p=>criteriaNames.forEach(cr=>{
+                html+=`<td><input type="number" min="0" max="100" value="${st.grades[p][cr.name]}"
+                        oninput="updateGrade(this,'${st.id}','${p}','${cr.name}')"
+                        onchange="updateGrade(this,'${st.id}','${p}','${cr.name}')"></td>`;
+            }));
+            html+=`<td id="final-${st.id}" class="final-grade-cell">${studentAverage(st).toFixed(2)}</td>`;
+            
+            // ---- HEDEF NOT INPUT ----
+            html+=`<td class="target-grade-cell cheat-col">
+                     <input id="target-${st.id}" type="number" min="0" max="100" class="target-grade-input" placeholder="Not">
+                   </td>`;
+
+            // ---- SİL BUTONU ----
+            html+=`<td><button class="delete-student-btn" onclick="deleteStudent('${st.id}')">Sil</button></td></tr>`;
+        });
+
+        html+='</tbody></table>';
+        gradingTableContainer.innerHTML=html;
+        masterFillSection.classList.add('has-data');
+        classStats();
+    }
+    function updatePlaceholder(){
+        gradingTableContainer.innerHTML=
+          `<p class="placeholder-text">${
+              !criteriaNames.length ? 'Önce Ders Bilgi Paketinden bir ders seçin.' :
+              !projectNames.length ? 'Proje ve kriter isimlerini kaydedin.' : 'Öğrenci ekleyin.'
+          }</p>`;
+        masterFillSection.classList.remove('has-data');
+    }
+
+
+    /* === İstatistik (ortalama yüzde + başarı oranı) === */
+    const SUCCESS_THRESHOLD = 60;
+
+    function uniqueDCPC(){
+        const set=new Set(),arr=[];
+        criteriaNames.forEach(c=>{
+            const k=`${c.dc}_${c.pc}`;
+            if(!set.has(k)){set.add(k);arr.push({dc:c.dc,pc:c.pc});}
+        });
+        return arr;
+    }
+
+    // Her DÇ/PÇ çifti için detaylı istatistik hesapla
+    function calcDCPCStats(){
+        return uniqueDCPC().map(pr => {
+            const rel = criteriaNames.filter(c => c.dc === pr.dc && c.pc === pr.pc);
+            let totalSum = 0, totalCount = 0;
+            let passCount = 0;
+
+            students.forEach(st => {
+                let stSum = 0, stCount = 0;
+                projectNames.forEach(p => rel.forEach(c => {
+                    stSum += st.grades[p][c.name];
+                    stCount++;
+                }));
+                const stAvg = stCount ? stSum / stCount : 0;
+                totalSum += stSum;
+                totalCount += stCount;
+                if (stAvg >= SUCCESS_THRESHOLD) passCount++;
+            });
+
+            const classAvg = totalCount ? totalSum / totalCount : 0;
+            const passRate = students.length ? (passCount / students.length) * 100 : 0;
+
+            return {
+                dc: pr.dc,
+                pc: pr.pc,
+                classAvg: classAvg,
+                passCount: passCount,
+                totalStudents: students.length,
+                passRate: passRate
+            };
+        });
+    }
+
+    function classStats(){
+        if(!students.length||!criteriaNames.length){
+            classSuccessStatsDiv.innerHTML='<h3>Sınıf İstatistikleri</h3><p>İstatistik için veri yok.</p>';
+            return;
+        }
+
+        const stats = calcDCPCStats();
+
+        let html = '<h3>Sınıf İstatistikleri (DÇ / PÇ)</h3>';
+        html += `<p class="stats-threshold-note">Başarı eşiği: <strong>%${SUCCESS_THRESHOLD}</strong> · Toplam öğrenci: <strong>${students.length}</strong></p>`;
+        html += '<div class="stats-grid">';
+
+        stats.forEach(s => {
+            const barColor = s.passRate >= 70 ? '#28a745' : s.passRate >= 50 ? '#ffc107' : '#dc3545';
+            html += `
+            <div class="stat-card">
+                <div class="stat-card-header">DÇ ${s.dc} / PÇ ${s.pc}</div>
+                <div class="stat-row">
+                    <span class="stat-label">Sınıf Ortalaması</span>
+                    <span class="stat-value">${s.classAvg.toFixed(1)}%</span>
                 </div>
-            </div>
+                <div class="stat-row">
+                    <span class="stat-label">Başarılı Öğrenci</span>
+                    <span class="stat-value">${s.passCount} / ${s.totalStudents}</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Başarı Oranı</span>
+                    <span class="stat-value" style="color:${barColor};font-weight:700;">%${s.passRate.toFixed(1)}</span>
+                </div>
+                <div class="stat-bar-bg">
+                    <div class="stat-bar-fill" style="width:${Math.min(s.passRate,100)}%;background:${barColor};"></div>
+                </div>
+            </div>`;
+        });
 
-            <nav class="tool-switcher" aria-label="Araç seçimi">
-                <button type="button" class="tool-tab active" data-tool="dcpc" aria-pressed="true">
-                    <span class="tool-tab-num">01</span>
-                    <span class="tool-tab-text">
-                        <b>DÇ / PÇ Hesaplayıcı</b>
-                        <small>Proje kriterleri ve DÇ / PÇ analizi</small>
-                    </span>
-                </button>
-                <button type="button" class="tool-tab" data-tool="sonnot" aria-pressed="false">
-                    <span class="tool-tab-num">02</span>
-                    <span class="tool-tab-text">
-                        <b>Son Not Hesaplayıcı</b>
-                        <small>Ara değ. birleştirme ve ağırlıklı jüri</small>
-                    </span>
-                </button>
-            </nav>
-        </div>
-    </header>
+        html += '</div>';
+        classSuccessStatsDiv.innerHTML = html;
+    }
 
-    <div class="container">
-        <!-- ALT SEVİYE AKTİF ARAÇ BAŞLIĞI -->
-        <section class="top" aria-live="polite">
-            <div>
-                <div class="eyebrow" id="heroEyebrow">TOBB ETÜ • Görsel İletişim Tasarımı • Araç 01</div>
-                <h1 id="heroTitle">DÇ / PÇ Hesaplayıcı</h1>
-                <p id="heroSubtitle" class="subtitle">DÇ / PÇ eşleştirmeli proje değerlendirme, sınıf başarı analizi ve Excel raporlama aracı.</p>
-            </div>
-            <span class="pill">Yerel depolama</span>
-        </section>
 
-        <!-- Site açıklaması -->
-        <p class="site-disclaimer">
-            Bu platform TOBB ETÜ Görsel İletişim Tasarımı Bölümü tarafından kullanılmak üzere Öğr. Gör. İdil ÖZDEMİR tarafından hazırlanmıştır. Yalnızca not hesaplama amaçlıdır; veriler tarayıcınızda lokal depolanır ve hiçbir resmî sisteme gönderilmez.
-        </p>
+    /* === Slot Overlay Sistemi (5 kayıt slotu) === */
+    const SLOT_COUNT = 5;
+    const slotOverlay   = document.getElementById('slotOverlay');
+    const slotModalTitle= document.getElementById('slotModalTitle');
+    const slotNameRow   = document.getElementById('slotNameRow');
+    const slotNameInput = document.getElementById('slotNameInput');
+    const slotButtonsDiv= document.getElementById('slotButtons');
+    const slotModalClose= document.getElementById('slotModalClose');
 
-        <!-- =================================================================
-             TOOL 1: DÇ / PÇ HESAPLAYICI (MEVCUT SİSTEM)
-             ================================================================= -->
-        <div id="tool-dcpc" class="tool-view active">
-            <!-- ÜST KONTROL IZGARASI: RAPOR BİLGİLERİ + YAPILANDIRMA -->
-            <div class="top-grid">
-                <!-- RAPOR BİLGİLERİ -->
-                <section class="report-info-section panel">
-                    <h3>Rapor Bilgileri</h3>
+    let slotMode = '';  // 'save' veya 'load'
 
-                    <div class="field-row">
-                        <label for="evaluationType">Değerlendirme Türü</label>
-                        <select id="evaluationType">
-                            <option value="Ara değerlendirme Proje Sunumu Teslimi 1">Ara değerlendirme Proje Sunumu Teslimi 1</option>
-                            <option value="Ara değerlendirme Proje Sunumu Teslimi 2">Ara değerlendirme Proje Sunumu Teslimi 2</option>
-                            <option value="Ara değerlendirme Proje Sunumu Teslimi 3">Ara değerlendirme Proje Sunumu Teslimi 3</option>
-                            <option value="Ara değerlendirme Proje Sunumu Teslimi 4">Ara değerlendirme Proje Sunumu Teslimi 4</option>
-                            <option value="Ara değerlendirme Proje Sunumu Teslimi 5">Ara değerlendirme Proje Sunumu Teslimi 5</option>
-                            <option value="Ara değerlendirme Proje Sunumu Teslimi 6">Ara değerlendirme Proje Sunumu Teslimi 6</option>
+    function getSlot(i){
+        try { return JSON.parse(localStorage.getItem(`gradingSlot_${i}`)); }
+        catch(e){ return null; }
+    }
 
-                            <option value="Final Proje Sunumu Teslimi">Final Proje Sunumu Teslimi</option>
-                            <option value="Final Projesi Teslimi">Final Projesi Teslimi</option>
-                            <option value="Final Jüri (Ders Hocası) Notu">Final Jüri (Ders Hocası) Notu</option>
+    function formatDate(ts){
+        if(!ts) return '';
+        const d = new Date(ts);
+        return d.toLocaleDateString('tr-TR') + ' ' + d.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+    }
 
-                            <option value="Sınıf İçi Uygulama 1">Sınıf İçi Uygulama 1</option>
-                            <option value="Sınıf İçi Uygulama 2">Sınıf İçi Uygulama 2</option>
-                            <option value="Sınıf İçi Uygulama 3">Sınıf İçi Uygulama 3</option>
-                            <option value="Sınıf İçi Uygulama 4">Sınıf İçi Uygulama 4</option>
-                            <option value="Sınıf İçi Uygulama 5">Sınıf İçi Uygulama 5</option>
-                            <option value="Sınıf İçi Uygulama 6">Sınıf İçi Uygulama 6</option>
+    function buildCurrentData(){
+        return {
+            evaluationType: evaluationTypeInput.value,
+            courseCode: courseCodeInput.value,
+            instructorName: instructorNameInput.value,
+            numProj: +numProjectsInput.value,
+            numCrit: criteriaNames.length,
+            dbCourse: COURSES_DB[courseSelect.value]?.code || '',
+            projectNames, criteriaNames, students
+        };
+    }
 
-                            <option value="Ara değerlendirme Proje Teslimi 1">Ara değerlendirme Proje Teslimi 1</option>
-                            <option value="Ara değerlendirme Proje Teslimi 2">Ara değerlendirme Proje Teslimi 2</option>
-                            <option value="Ara değerlendirme Proje Teslimi 3">Ara değerlendirme Proje Teslimi 3</option>
-                            <option value="Ara değerlendirme Proje Teslimi 4">Ara değerlendirme Proje Teslimi 4</option>
-                            <option value="Ara değerlendirme Proje Teslimi 5">Ara değerlendirme Proje Teslimi 5</option>
-                            <option value="Ara değerlendirme Proje Teslimi 6">Ara değerlendirme Proje Teslimi 6</option>
+    function openSlotOverlay(mode){
+        slotMode = mode;
+        slotModalTitle.textContent = mode === 'save' ? 'Kayıt Slotu Seçin' : 'Yüklenecek Slotu Seçin';
+        slotNameRow.style.display = mode === 'save' ? 'flex' : 'none';
+        slotNameInput.value = '';
 
-                            <option value="Ödev 1">Ödev 1</option>
-                            <option value="Ödev 2">Ödev 2</option>
-                            <option value="Ödev 3">Ödev 3</option>
-                            <option value="Ödev 4">Ödev 4</option>
-                            <option value="Ödev 5">Ödev 5</option>
-                            <option value="Ödev 6">Ödev 6</option>
-                            <option value="Ödev 7">Ödev 7</option>
-                            <option value="Ödev 8">Ödev 8</option>
-                            <option value="Ödev 9">Ödev 9</option>
-                            <option value="Ödev 10">Ödev 10</option>
-                            <option value="Ödev 11">Ödev 11</option>
-                            <option value="Ödev 12">Ödev 12</option>
-
-                            <option value="Proje 1">Proje 1</option>
-                            <option value="Proje 2">Proje 2</option>
-                            <option value="Proje 3">Proje 3</option>
-                            <option value="Proje 4">Proje 4</option>
-                            <option value="Proje 5">Proje 5</option>
-                            <option value="Proje 6">Proje 6</option>
-
-                            <option value="Öğrenci Ödev Sunumu 1">Öğrenci Ödev Sunumu 1</option>
-                            <option value="Öğrenci Ödev Sunumu 2">Öğrenci Ödev Sunumu 2</option>
-                            <option value="Öğrenci Ödev Sunumu 3">Öğrenci Ödev Sunumu 3</option>
-                            <option value="Öğrenci Ödev Sunumu 4">Öğrenci Ödev Sunumu 4</option>
-
-                            <option value="Quiz (Kısa Sınav) 1">Quiz (Kısa Sınav) 1</option>
-                            <option value="Quiz (Kısa Sınav) 2">Quiz (Kısa Sınav) 2</option>
-                            <option value="Quiz (Kısa Sınav) 3">Quiz (Kısa Sınav) 3</option>
-                            <option value="Quiz (Kısa Sınav) 4">Quiz (Kısa Sınav) 4</option>
-                            <option value="Quiz (Kısa Sınav) 5">Quiz (Kısa Sınav) 5</option>
-                            <option value="Quiz (Kısa Sınav) 6">Quiz (Kısa Sınav) 6</option>
-                        </select>
+        let html = '';
+        for(let i = 0; i < SLOT_COUNT; i++){
+            const slot = getSlot(i);
+            if(slot){
+                html += `<div class="slot-btn" data-slot="${i}">
+                    <span class="slot-num">${i+1}</span>
+                    <div class="slot-info">
+                        <div class="slot-label">${slot.label || 'İsimsiz Kayıt'}</div>
+                        <div class="slot-date">${formatDate(slot.savedAt)}</div>
                     </div>
+                </div>`;
+            } else {
+                html += `<div class="slot-btn empty-slot" data-slot="${i}" ${mode==='load'?'style="opacity:0.4;pointer-events:none;"':''}>
+                    <span class="slot-num">${i+1}</span>
+                    <div class="slot-info"><span class="slot-empty-text">Boş Slot</span></div>
+                </div>`;
+            }
+        }
+        slotButtonsDiv.innerHTML = html;
 
-                    <div class="field-row">
-                        <label for="courseCode">Ders Kodu / Şube</label>
-                        <input id="courseCode" type="text" placeholder="Örn: GİT 301-A" />
-                    </div>
+        // Slot buton tıklama
+        slotButtonsDiv.querySelectorAll('.slot-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const idx = +btn.dataset.slot;
+                if(slotMode === 'save') doSave(idx);
+                else doLoad(idx);
+            });
+        });
 
-                    <div class="field-row">
-                        <label for="instructorName">Öğr. Gör.</label>
-                        <input id="instructorName" type="text" placeholder="Ad Soyad" />
-                    </div>
-                </section>
+        slotOverlay.classList.add('active');
+    }
 
-                <!-- YAPILANDIRMA -->
-                <section class="config-section panel">
-                    <h2>Yapılandırma</h2>
+    function closeSlotOverlay(){
+        slotOverlay.classList.remove('active');
+    }
 
-                    <div class="field-row">
-                        <label for="numProjects">Proje Sayısı</label>
-                        <input id="numProjects" type="number" value="3" min="1" />
-                    </div>
+    slotModalClose.addEventListener('click', closeSlotOverlay);
+    slotOverlay.addEventListener('click', (e) => {
+        if(e.target === slotOverlay) closeSlotOverlay();
+    });
 
-                    <button id="setConfigButton">Yapılandırmayı Uygula</button>
+    function doSave(idx){
+        if(!students.length&&!projectNames.length&&!criteriaNames.length
+           &&!courseCodeInput.value&&!instructorNameInput.value){
+            alert('Kaydedilecek veri yok.'); return;
+        }
+        const existing = getSlot(idx);
+        if(existing && !confirm(`Slot ${idx+1} ("${existing.label||'İsimsiz'}") üzerine yazılsın mı?`)) return;
 
-                    <div class="dbp-import-row">
-                        <label for="courseSelect">Ders Bilgi Paketinden Yükle</label>
-                        <select id="courseSelect">
-                            <option value="">Ders Seçin</option>
-                        </select>
-                    </div>
-                </section>
-            </div>
+        const label = slotNameInput.value.trim() || (existing?.label) || `Kayıt ${idx+1}`;
+        localStorage.setItem(`gradingSlot_${idx}`, JSON.stringify({
+            label,
+            savedAt: Date.now(),
+            data: buildCurrentData()
+        }));
+        closeSlotOverlay();
+        alert(`Slot ${idx+1}'e kaydedildi: "${label}"`);
+    }
 
-            <!-- Proje / kriter isimleri -->
-            <section id="namesConfigSection" class="panel" style="display:none;">
-                <h3>Proje ve Kriter İsimleri</h3>
-                <div class="names-grid">
-                    <div id="projectNamesContainer"></div>
-                    <div id="criteriaNamesContainer"></div>
-                </div>
-                <button id="saveNamesButton">İsimleri Kaydet &amp; Tabloyu Güncelle</button>
-            </section>
+    function doLoad(idx){
+        const slot = getSlot(idx);
+        if(!slot){ alert('Bu slot boş.'); return; }
+        const d = slot.data;
 
-            <!-- ÖĞRENCİ -->
-            <section class="student-section panel">
-                <h2>Öğrenci Ekle</h2>
-                <div class="student-input-row">
-                    <input
-                        id="studentNameInput"
-                        type="text"
-                        placeholder="Öğrenci Adı Soyadı"
-                    />
-                    <button id="addStudentButton">+ Öğrenci Ekle</button>
-                    <button id="sortStudentsButton">A-Z Sırala</button>
-                </div>
+        evaluationTypeInput.value = d.evaluationType || evaluationTypeInput.options[0].value;
+        courseCodeInput.value = d.courseCode || '';
+        instructorNameInput.value = d.instructorName || '';
+        updateDynamicTitle();
 
-                <div class="csv-import-row">
-                    <input id="csvFileInput" type="file" accept=".csv" style="display:none;" />
-                    <button id="csvImportButton">CSV'den Öğrenci Yükle</button>
-                    <span class="csv-hint">Ders çizelgesi CSV dosyasından Ad-Soyad ve Numara otomatik çekilir.</span>
-                </div>
-            </section>
+        numProjectsInput.value = d.numProj || 3;
+        projectNames  = d.projectNames  || [];
+        criteriaNames = d.criteriaNames || [];
+        students      = d.students      || [];
 
-            <!-- VERİ / EXPORT BUTONLARI -->
-            <div class="data-buttons">
-                <div class="data-buttons-left">
-                    <button id="saveDataButton">Kaydet</button>
-                    <button id="loadDataButton">Yükle</button>
-                    <button id="clearDataButton">Temizle</button>
-                    <button id="nukeAllSlotsButton">Tüm Kayıtları Sil</button>
-                </div>
-                <button id="exportExcelButton">Excel'e Aktar</button>
-            </div>
+        // Ders menüsü yüklenen kaydı göstersin (eski kayıtlarda boş kalır)
+        const courseIdx = COURSES_DB.findIndex(c => c.code === d.dbCourse);
+        courseSelect.value = courseIdx === -1 ? '' : courseIdx;
 
-            <!-- Dinamik başlık + tablo -->
-            <div id="dynamicTableTitle" class="dynamic-table-title"></div>
-            <div class="table-section-head">
-                <h2>Değerlendirme Tablosu</h2>
-            </div>
-            <div id="gradingTableContainer" class="table-panel">
-                <p class="placeholder-text">
-                    Lütfen yapılandırmayı tamamlayıp öğrenci ekleyin.
-                </p>
-            </div>
+        if (criteriaNames.length) setConfigButton.click();
+        else namesConfigSection.style.display = 'none';
+        renderTable();
+        closeSlotOverlay();
+        alert(`"${slot.label}" yüklendi.`);
+    }
 
-            <!-- Ana otomatik doldurma butonu -->
-            <div id="masterFillSection" class="master-fill-section">
-                <button id="masterFillButton">Hedef Notları Dağıt</button>
-                <span class="master-fill-hint">Hedef notu girilmiş tüm öğrencilerin kriter notlarını otomatik doldurur.</span>
-            </div>
+    // Buton dinleyicileri
+    saveDataButton.addEventListener('click', () => openSlotOverlay('save'));
+    loadDataButton.addEventListener('click', () => openSlotOverlay('load'));
 
-            <!-- Sınıf başarı istatistikleri -->
-            <div id="classSuccessStats"></div>
-        </div>
+    clearDataButton.addEventListener('click',()=>{
+        if(!confirm('Ekrandaki tüm veriler sıfırlansın mı?\n(Kayıtlı slotlar silinmez)'))return;
+        projectNames=[];criteriaNames=[];students=[];
+        numProjectsInput.value=3;courseSelect.value='';
+        namesConfigSection.style.display='none';
+        projectNamesContainer.innerHTML='';
+        criteriaNamesContainer.innerHTML='';
+        renderTable();updateDynamicTitle();
+        alert('Sıfırlandı.');
+    });
 
-        <!-- =================================================================
-             TOOL 2: SON NOT HESAPLAYICI (EXCEL GÖRÜNÜMLÜ ARAYÜZ)
-             ================================================================= -->
-        <div id="tool-sonnot" class="tool-view" hidden>
-            <!-- KOMPAKT EXCEL ARAÇ ÇUBUĞU -->
-            <div class="xl-toolbar">
-                <div class="xl-toolbar-group">
-                    <input id="sn-student-input" type="text" placeholder="Öğrenci Adı Soyadı..." />
-                    <button type="button" id="sn-add-student">+ Ekle</button>
-                    <button type="button" id="sn-sort-students" class="btn-secondary">A-Z</button>
-                    <input id="sn-csv-input" type="file" accept=".csv" style="display:none;" />
-                    <button type="button" id="sn-csv-btn" class="btn-dark">CSV Yükle</button>
-                    <button type="button" id="sn-pull-dcpc-btn" class="btn-secondary">DÇ/PÇ'den Çek</button>
-                </div>
-                <div class="xl-toolbar-group">
-                    <button type="button" id="sn-add-jury-btn" style="font-size:16px;padding:12px 24px;box-shadow:0 4px 14px rgba(43,49,221,.35)" hidden>+ Hoca Ekle</button>
-                    <button type="button" id="sn-transfer-final-btn" class="btn-lime" hidden>Jüriyi Finale Aktar</button>
-                    <button type="button" id="sn-clear-btn" class="btn-danger">Temizle</button>
-                    <button type="button" id="sn-export-excel-btn" class="btn-green">Excel İndir (.xlsx)</button>
-                </div>
-            </div>
+    document.getElementById('nukeAllSlotsButton').addEventListener('click', () => {
+        if (!confirm('Bu işlem 5 kayıt slotunun TAMAMINI kalıcı olarak silecektir.\n\nEmin misiniz?')) return;
+        if (!confirm('Gerçekten emin misiniz? Bu işlem geri alınamaz.')) return;
+        for (let i = 0; i < SLOT_COUNT; i++) localStorage.removeItem(`gradingSlot_${i}`);
+        alert('Tüm kayıt slotları silindi.');
+    });
 
-            <div id="sn-dcpc-panel" class="sn-dcpc">
-                <div class="sn-dcpc-head">
-                    <strong>DÇ / PÇ Hesaplayıcı'ya Aktar</strong>
-                    <span>Öğrenciler aktarılır, proje ve kriter notları dağıtılır. Her öğrencinin DÇ/PÇ ortalaması buradaki son notuyla aynı olur.</span>
-                </div>
-                <div class="sn-dcpc-row">
-                    <label class="sn-dcpc-field">Ders
-                        <select id="sn-dcpc-course"></select>
-                    </label>
-                    <label class="sn-dcpc-field sn-dcpc-small">Proje sayısı
-                        <input id="sn-dcpc-count" type="number" min="1" max="10" value="3" />
-                    </label>
-                </div>
-                <div class="sn-dcpc-label">Proje adları ve dayandığı not</div>
-                <div id="sn-dcpc-projects" class="sn-dcpc-projects"></div>
-                <p class="sn-dcpc-hint">Her proje seçtiğiniz notun düzeyinde başlar, toplam son nota denk gelecek şekilde ayarlanır. Kriterler arasında öğrenciye özgü küçük farklar oluşur. Notlar tam sayıdır; son notta küsurat varsa yalnızca bir hücre küsuratlı olur. Notu 0 olan teslim 0 kalır.</p>
-                <button type="button" id="sn-dcpc-go" class="btn-lime">DÇ/PÇ'ye Aktar ve Notları Dağıt</button>
-            </div>
 
-            <!-- EXCEL ÇALIŞMA KİTABI ÇERÇEVESİ -->
-            <div class="xl-workbook">
-                <!-- SEKME 1: ARA DEĞ. VE FİNAL BİRLEŞTİRME -->
-                <div id="sn-pane-merge" class="sn-pane active">
-                    <div id="sn-merge-table-wrap" class="xl-sheet-wrap"></div>
-                </div>
+    /* === wrapText yardımcı === */
+    function enableWrap(ws, colCount, width=20){
+        ws['!cols']=Array.from({length:colCount},()=>({wch:width}));
+        Object.keys(ws).forEach(addr=>{
+            if(addr[0]==='!')return;
+            const cell=ws[addr];
+            cell.s=cell.s||{};
+            cell.s.alignment=cell.s.alignment||{};
+            cell.s.alignment.wrapText=true;
+        });
+    }
 
-                <!-- SEKME 2: AĞIRLIKLI HOCA JURİ DEĞ. -->
-                <div id="sn-pane-jury" class="sn-pane" hidden>
-                    <div id="sn-jury-table-wrap" class="xl-sheet-wrap"></div>
-                </div>
 
-                <!-- EXCEL ALT SEKME ÇUBUĞU -->
-                <div class="xl-sheet-tabs" role="tablist">
-                    <button type="button" class="xl-sheet-tab active" data-subtab="merge" role="tab" aria-selected="true">
-                        ARA DEĞ. VE FİNAL BİRLEŞTİRME
-                    </button>
-                    <button type="button" class="xl-sheet-tab" data-subtab="jury" role="tab" aria-selected="false">
-                        AĞIRLIKLI HOCA JURİ DEĞ.
-                    </button>
-                    <span id="sn-weight-badge" class="xl-status-pill ok">Ağırlık Toplamı: %100</span>
-                </div>
-            </div>
+    /* === Excel’e Aktar – wrapText + 3 sekme === */
+    function exportTableToExcel(){
+        const srcTbl = gradingTableContainer.querySelector('table');
+        if(!srcTbl){alert('Tablo yok.');return;}
+        if(typeof XLSX==='undefined'){alert('XLSX yüklenemedi.');return;}
 
-            <!-- ÖZET HARF NOTU DAĞILIMI -->
-            <section id="sn-active-stats" class="sn-stats-panel"></section>
-        </div>
+        /* 1) Not tablosu */
+        const tbl = srcTbl.cloneNode(true);
 
-        <footer class="site-footer">© İdil Özdemir • TOBB ETÜ Görsel İletişim Tasarımı</footer>
-    </div>
+        // Hedef Not ve İşlem sütunlarını Excel'den çıkar.
+        // DİKKAT: Kör körüne "son 2 hücreyi sil" YAPMA — kriter başlığı
+        // satırında bu sütunlar olmadığı için son 2 kriter başlığı uçuyor.
+        // Onun yerine class/içerik ile tespit et.
+        tbl.querySelectorAll('tr').forEach(row => {
+            // Önce son hücre: "İşlem" başlığı veya Sil butonu içeren hücre mi?
+            let cells = row.querySelectorAll('th, td');
+            const last = cells[cells.length - 1];
+            if (last && (
+                last.textContent.trim() === 'İşlem' ||
+                last.querySelector('.delete-student-btn')
+            )) {
+                last.remove();
+            }
 
-    <!-- KAYDET / YÜKLE OVERLAY (DÇ/PÇ) -->
-    <div id="slotOverlay" class="slot-overlay">
-        <div class="slot-modal">
-            <div class="slot-modal-header">
-                <h3 id="slotModalTitle">Slot Seçin</h3>
-                <button id="slotModalClose" class="slot-close-btn">&times;</button>
-            </div>
-            <div id="slotNameRow" class="slot-name-row">
-                <label for="slotNameInput">Kayıt adı:</label>
-                <input id="slotNameInput" type="text" placeholder="Örn: GRT 321 Ara Değ. 1" />
-            </div>
-            <div id="slotButtons" class="slot-buttons"></div>
-        </div>
-    </div>
+            // Sonra yeni son hücre: Hedef Not sütunu mu?
+            cells = row.querySelectorAll('th, td');
+            const newLast = cells[cells.length - 1];
+            if (newLast && (
+                newLast.classList.contains('target-header') ||
+                newLast.classList.contains('target-grade-cell') ||
+                (newLast.classList.contains('cheat-col') &&
+                 newLast.textContent.trim() === 'Hedef Not')
+            )) {
+                newLast.remove();
+            }
+        });
 
-    <!-- Mevcut DÇ/PÇ JS -->
-    <script src="script.js?v=6"></script>
-    <!-- Araç Seçici + Excel Görünümlü Son Not Hesaplayıcı JS -->
-    <script src="son-not.js?v=4"></script>
-</body>
-</html>
+        tbl.querySelectorAll('input').forEach(inp=>{
+            const td=inp.parentNode; td.textContent=inp.value||'';
+        });
+        const wsGrades = XLSX.utils.table_to_sheet(tbl,{raw:true});
+        const gradeCols = XLSX.utils.decode_range(wsGrades['!ref']).e.c + 1;
+        enableWrap(wsGrades, gradeCols);
+
+        /* 2) Kriterler + meta */
+        const critAoa=[
+            ['Değerlendirme Türü', evaluationTypeInput.value||''],
+            ['Ders Kodu / Şube',   courseCodeInput.value||''],
+            ['Öğr. Gör.',          instructorNameInput.value||''],
+            [],
+            ['Kriter Adı','DÇ','PÇ']
+        ];
+        criteriaNames.forEach(c=>critAoa.push([c.name,c.dc,c.pc]));
+        const wsCrit = XLSX.utils.aoa_to_sheet(critAoa);
+        enableWrap(wsCrit, 3, 25);
+
+        /* 3) İstatistik (ortalama + başarı oranı) */
+        const stats = calcDCPCStats();
+        const statsAoa=[
+            ['Başarı Eşiği', `%${SUCCESS_THRESHOLD}`],
+            ['Toplam Öğrenci', students.length],
+            [],
+            ['DÇ','PÇ','Sınıf Ortalaması (%)','Başarılı Öğrenci','Toplam Öğrenci','Başarı Oranı (%)']
+        ];
+        stats.forEach(s => {
+            statsAoa.push([
+                s.dc,
+                s.pc,
+                s.classAvg.toFixed(2),
+                s.passCount,
+                s.totalStudents,
+                s.passRate.toFixed(2)
+            ]);
+        });
+        const wsStats = XLSX.utils.aoa_to_sheet(statsAoa);
+        enableWrap(wsStats, 6, 20);
+
+        /* 4) Kitap */
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, wsGrades, 'Degerlendirme');
+        XLSX.utils.book_append_sheet(wb, wsCrit,   'Kriterler');
+        XLSX.utils.book_append_sheet(wb, wsStats,  'İstatistik');
+        XLSX.writeFile(wb,'degerlendirme.xlsx',{cellStyles:true});
+    }
+
+    /* Dinleyici */
+    exportExcelButton.addEventListener('click', exportTableToExcel);
+
+
+    /* === Gizli mod: "git" şifresi === */
+    let keyBuffer = '';
+    document.addEventListener('keydown', (e) => {
+        // Input/select içindeyken dinleme
+        const tag = e.target.tagName;
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+        keyBuffer += e.key.toLowerCase();
+        // Son 3 karakteri tut
+        if (keyBuffer.length > 10) keyBuffer = keyBuffer.slice(-10);
+
+        if (keyBuffer.endsWith('git')) {
+            document.body.classList.toggle('cheat-mode');
+            keyBuffer = '';
+        }
+    });
+
+
+    /* === Son Not Hesaplayıcıdan aktarım (gizli) ===
+       Her öğrencinin DÇ/PÇ ortalaması, Son Not'taki notuyla birebir aynı olacak şekilde
+       proje × kriter notlarını dağıtır. Aynı öğrenci için her seferinde aynı sonucu verir. */
+    function seededRandom(str) {
+        let h = 2166136261;
+        for (const ch of String(str)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+        return () => {
+            h = (h + 0x6D2B79F5) | 0;
+            let t = Math.imul(h ^ (h >>> 15), 1 | h);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+    const clamp100 = v => Math.max(0, Math.min(100, v));
+
+    // target: son not · bases: her projenin dayandığı not · C: kriter sayısı
+    function distributeGrades(target, bases, C, seed) {
+        const P = bases.length, N = P * C, T = Math.round(target * 100) / 100, R = seededRandom(seed);
+        if (T <= 0) return bases.map(() => Array(C).fill(0));
+        if (T >= 100) return bases.map(() => Array(C).fill(100));
+
+        // 1) Proje düzeyleri: verilen notların farkı korunur, ortalama son nota kaydırılır.
+        //    Notu 0 olan proje (teslim edilmemiş) 0 kalır.
+        const levels = live => {
+            let lv = bases.map((b, i) => live[i] ? clamp100(b > 0 ? b : T) : 0);
+            for (let it = 0; it < 40; it++) {
+                const d = T * P - lv.reduce((a, b) => a + b, 0);
+                if (Math.abs(d) < 1e-9) break;
+                const cand = lv.map((v, i) => live[i] && (d > 0 ? v < 100 : v > 0));
+                const k = cand.filter(Boolean).length;
+                if (!k) break;
+                lv = lv.map((v, i) => cand[i] ? clamp100(v + d / k) : v);
+            }
+            return lv;
+        };
+        let live = bases.map(b => b > 0);
+        if (!live.some(Boolean)) live = live.map(() => true);
+        let lv = levels(live);
+        if (Math.abs(lv.reduce((a, b) => a + b, 0) - T * P) > 0.01) { live = live.map(() => true); lv = levels(live); }
+
+        // 2) Öğrencinin güçlü / zayıf kriterleri: her projede aynı eğilim
+        let prof = Array.from({ length: C }, () => (R() * 2 - 1) * 5);
+        const pm = prof.reduce((a, b) => a + b, 0) / C;
+        prof = prof.map(x => x - pm);
+
+        // 3) Hücreler: proje düzeyi + kriter eğilimi + küçük oynama (uçlarda daralır)
+        const raw = lv.map((L, p) => {
+            if (!live[p]) return Array(C).fill(0);
+            const room = Math.max(0, Math.min(1, L / 20, (100 - L) / 8));
+            let e = Array.from({ length: C }, () => (R() * 2 - 1) * 3);
+            const em = e.reduce((a, b) => a + b, 0) / C;
+            return prof.map((c, k) => clamp100(L + (c + e[k] - em) * room));
+        });
+        const v = raw.map(r => r.map(x => Math.round(x)));
+
+        // 4) Toplamı son nota eşitle: tam sayılar, küsurat varsa tek hücrede
+        const cells = [];
+        v.forEach((r, p) => { if (live[p]) r.forEach((_, k) => cells.push([p, k])); });
+        const goal = Math.round(T * N * 100) / 100, whole = Math.floor(goal + 1e-9), rem = Math.round((goal - whole) * 100) / 100;
+        let sum = v.flat().reduce((a, b) => a + b, 0), guard = 0;
+        while (sum !== whole && guard++ < 5000) {
+            const up = sum < whole;
+            const cand = cells.filter(([p, k]) => up ? v[p][k] < 100 : v[p][k] > 0);
+            if (!cand.length) break;
+            cand.sort((a, b) => {
+                const da = raw[a[0]][a[1]] - v[a[0]][a[1]], db = raw[b[0]][b[1]] - v[b[0]][b[1]];
+                return up ? db - da : da - db;
+            });
+            const [p, k] = cand[0];
+            v[p][k] += up ? 1 : -1; sum += up ? 1 : -1;
+        }
+        if (rem > 0) {
+            const c = cells.filter(([p, k]) => v[p][k] + rem <= 100)
+                .sort((a, b) => (raw[b[0]][b[1]] - v[b[0]][b[1]]) - (raw[a[0]][a[1]] - v[a[0]][a[1]]))[0];
+            if (c) v[c[0]][c[1]] = Math.round((v[c[0]][c[1]] + rem) * 100) / 100;
+        }
+        return v;
+    }
+
+    window.GIT_DCPC = {
+        courses: COURSES_DB.map((c, i) => ({ index: i, code: c.code, name: c.name, criteria: c.criteria.length })),
+        hasData: () => students.length > 0,
+        // payload: { courseIdx, projects: [ad], rows: [{ name, no, target, bases }], courseLabel, instructor }
+        importFromSonNot(payload) {
+            const course = COURSES_DB[payload.courseIdx];
+            if (!course) return 0;
+            courseSelect.value = String(payload.courseIdx);
+            criteriaNames = course.criteria.map(c => ({ name: c.name, dc: c.dc, pc: c.pc }));
+            projectNames = payload.projects.slice();
+            numProjectsInput.value = projectNames.length;
+            setConfigButton.click();
+            if (!courseCodeInput.value.trim()) courseCodeInput.value = course.code;
+            if (!instructorNameInput.value.trim() && payload.instructor) instructorNameInput.value = payload.instructor;
+            updateDynamicTitle();
+            students = payload.rows.map((r, i) => {
+                const g = distributeGrades(r.target, r.bases, criteriaNames.length, r.name + '|' + course.code + '|' + projectNames.join('/'));
+                const st = { id: Date.now().toString() + '_t' + i, name: r.name, no: r.no || '', grades: {} };
+                projectNames.forEach((p, pi) => {
+                    st.grades[p] = {};
+                    criteriaNames.forEach((c, ci) => st.grades[p][c.name] = g[pi][ci]);
+                });
+                return st;
+            });
+            renderTable();
+            return students.length;
+        }
+    };
+
+
+    /* === İlk açılış === */
+    updateDynamicTitle();
+    updatePlaceholder();
+    classStats();
+});
