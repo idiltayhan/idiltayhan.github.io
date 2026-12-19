@@ -12,7 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
 
     <!-- Stil dosyası -->
-    <link rel="stylesheet" href="style.css?v=3" />
+    <link rel="stylesheet" href="style.css?v=4" />
 
     <!-- SheetJS (XLSX) Excel'e aktarım için -->
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -227,19 +227,18 @@
 
             <!-- Dinamik başlık + tablo -->
             <div id="dynamicTableTitle" class="dynamic-table-title"></div>
-            <div class="table-section-head">
+            <div class="table-section-head" id="dcpc-table-head">
                 <h2>Değerlendirme Tablosu</h2>
+                <span id="dcpc-transfer-status" class="transfer-status" role="status" hidden></span>
+                <div id="masterFillSection" class="master-fill-section" hidden>
+                    <button type="button" id="masterFillButton">Son Notları Dağıt</button>
+                    <span class="master-fill-hint">Son notu olan öğrencilerin mevcut kriter notlarının üzerine yazar.</span>
+                </div>
             </div>
             <div id="gradingTableContainer" class="table-panel">
                 <p class="placeholder-text">
                     Lütfen yapılandırmayı tamamlayıp öğrenci ekleyin.
                 </p>
-            </div>
-
-            <!-- Ana otomatik doldurma butonu -->
-            <div id="masterFillSection" class="master-fill-section">
-                <button id="masterFillButton">Hedef Notları Dağıt</button>
-                <span class="master-fill-hint">Hedef notu girilmiş tüm öğrencilerin kriter notlarını otomatik doldurur.</span>
             </div>
 
             <!-- Sınıf başarı istatistikleri -->
@@ -252,13 +251,32 @@
         <div id="tool-sonnot" class="tool-view" hidden>
             <!-- KOMPAKT EXCEL ARAÇ ÇUBUĞU -->
             <div class="xl-toolbar">
+                <div class="sn-course-fields">
+                    <div class="field-row">
+                        <label for="sn-course-select">Ders</label>
+                        <select id="sn-course-select">
+                            <option value="">Ders seçin</option>
+                        </select>
+                    </div>
+                    <div class="field-row">
+                        <label for="sn-evaluation-type">Proje / Değerlendirme Türü</label>
+                        <select id="sn-evaluation-type"></select>
+                    </div>
+                    <div class="field-row">
+                        <label for="sn-num-projects">Proje Sayısı</label>
+                        <input type="number" id="sn-num-projects" value="3" min="1" step="1" />
+                    </div>
+                </div>
                 <div class="xl-toolbar-group">
                     <input id="sn-student-input" type="text" placeholder="Öğrenci Adı Soyadı..." />
                     <button type="button" id="sn-add-student">+ Ekle</button>
                     <button type="button" id="sn-sort-students" class="btn-secondary">A-Z</button>
                     <input id="sn-csv-input" type="file" accept=".csv" style="display:none;" />
                     <button type="button" id="sn-csv-btn" class="btn-dark">CSV Yükle</button>
-                    <button type="button" id="sn-pull-dcpc-btn" class="btn-secondary">DÇ/PÇ'den Çek</button>
+                    <div class="sn-transfer-buttons">
+                        <button type="button" id="sn-pull-dcpc-btn" class="btn-secondary">DÇ/PÇ’den Çek</button>
+                        <button type="button" id="sn-push-dcpc-btn" title="Birleştirme tablosundaki ağırlıklı toplamları Son Not sütununa aktar">DÇ/PÇ’ye Aktar</button>
+                    </div>
                 </div>
                 <div class="xl-toolbar-group">
                     <button type="button" id="sn-add-jury-btn" style="font-size:16px;padding:12px 24px;box-shadow:0 4px 14px rgba(43,49,221,.35)" hidden>+ Hoca Ekle</button>
@@ -315,8 +333,8 @@
     </div>
 
     <!-- Mevcut DÇ/PÇ JS -->
-    <script src="script.js?v=6"></script>
+    <script src="script.js?v=7"></script>
     <!-- Araç Seçici + Excel Görünümlü Son Not Hesaplayıcı JS -->
-    <script src="son-not.js?v=4"></script>
+    <script src="son-not.js?v=5"></script>
 </body>
 </html>
