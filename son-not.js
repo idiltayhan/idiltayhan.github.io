@@ -176,29 +176,25 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
 
-    // CSV'yi oku: BOM'u atar, ; ya da , ayracını tanır, tırnak içindeki virgül ve satır sonlarını korur
-    function parseCSV(text) {
-        text = String(text || '').replace(/^\uFEFF/, '');
-        const first = text.split(/\r?\n/, 1)[0] || '';
-        const delim = first.split(';').length > first.split(',').length ? ';' : ',';
-        const rows = [];
-        let row = [], cur = '', q = false;
-        for (let i = 0; i < text.length; i++) {
-            const ch = text[i];
-            if (q) {
-                if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
-                else cur += ch;
-            } else if (ch === '"') q = true;
-            else if (ch === delim) { row.push(cur); cur = ''; }
-            else if (ch === '\n' || ch === '\r') {
-                if (ch === '\r' && text[i + 1] === '\n') i++;
-                row.push(cur); rows.push(row); row = []; cur = '';
-            } else cur += ch;
+    function parseCSVLine(line) {
+        const result = [];
+        let current = '', inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (inQuotes) {
+                if (ch === '"') {
+                    if (line[i + 1] === '"') { current += '"'; i++; }
+                    else inQuotes = false;
+                } else current += ch;
+            } else {
+                if (ch === '"') inQuotes = true;
+                else if (ch === ',') { result.push(current); current = ''; }
+                else current += ch;
+            }
         }
-        row.push(cur); rows.push(row);
-        return rows.filter(r => r.some(c => c.trim()));
+        result.push(current);
+        return result;
     }
-    const nameKey = n => String(n || '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim();
 
     function updateStatusBadge() {
         if (activeSubtab === 'merge') {
@@ -266,9 +262,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!file) return;
         const reader = new FileReader();
         reader.onload = ev => {
-            const rows = parseCSV(ev.target.result);
-            if (rows.length < 2) { alert('CSV boş veya geçersiz.'); return; }
-            const headers = rows[0].map(h => h.trim().toLocaleLowerCase('tr'));
+            const lines = ev.target.result.split(/\r?\n/).filter(l => l.trim());
+            if (lines.length < 2) { alert('CSV boş veya geçersiz.'); return; }
+            const headers = parseCSVLine(lines[0]).map(h => h.trim().toLowerCase());
             const adIdx = headers.findIndex(h => h === 'ad');
             const soyadIdx = headers.findIndex(h => h === 'soyad');
             const noIdx = headers.findIndex(h => h === 'numara');
@@ -276,34 +272,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 alert('"Ad" ve "Soyad" sütunları bulunamadı.');
                 return;
             }
-            // Liste CSV'deki sıraya göre kurulur; zaten ekli olanlar notlarıyla birlikte yerine taşınır.
-            const byKey = new Map(state.students.map(s => [nameKey(s.name), s]));
-            const ordered = [], seen = new Set();
-            let added = 0, existing = 0, dup = 0;
-            for (let i = 1; i < rows.length; i++) {
-                const cols = rows[i];
-                const fullName = `${(cols[adIdx] || '').trim()} ${(cols[soyadIdx] || '').trim()}`.replace(/\s+/g, ' ').trim();
+            let added = 0, skipped = 0;
+            for (let i = 1; i < lines.length; i++) {
+                const cols = parseCSVLine(lines[i]);
+                const fullName = `${(cols[adIdx] || '').trim()} ${(cols[soyadIdx] || '').trim()}`.trim();
                 const no = noIdx !== -1 ? (cols[noIdx] || '').trim() : '';
                 if (!fullName) continue;
-                const k = nameKey(fullName);
-                if (seen.has(k)) { dup++; continue; }
-                seen.add(k);
-                let st = byKey.get(k);
-                if (st) { if (!st.no && no) st.no = no; existing++; }
-                else { st = createStudent(fullName, no); added++; }
-                ordered.push(st);
+                if (state.students.some(s => s.name.toLocaleLowerCase('tr') === fullName.toLocaleLowerCase('tr'))) {
+                    skipped++;
+                    continue;
+                }
+                state.students.push(createStudent(fullName, no));
+                added++;
             }
-            // CSV'deki öğrenciler blok halinde, zaten listede olan ilk eşleşmenin yerine konur; eşleşme yoksa sona eklenir
-            const firstHit = state.students.findIndex(s => seen.has(nameKey(s.name)));
-            const others = state.students.filter(s => !seen.has(nameKey(s.name)));
-            const at = firstHit === -1 ? others.length : state.students.slice(0, firstHit).filter(s => !seen.has(nameKey(s.name))).length;
-            state.students = [...others.slice(0, at), ...ordered, ...others.slice(at)];
             saveState();
             renderAll();
-            alert(`${added} öğrenci eklendi` +
-                  (existing ? `, ${existing} öğrenci zaten listedeydi` : '') +
-                  (dup ? `, CSV'de ${dup} tekrar eden satır atlandı` : '') +
-                  '. Liste CSV\'deki sıraya göre düzenlendi.');
+            alert(`${added} öğrenci eklendi` + (skipped ? `, ${skipped} öğrenci zaten kayıtlı.` : '.'));
         };
         reader.readAsText(file, 'UTF-8');
         csvInput.value = '';
@@ -1040,97 +1024,6 @@ document.addEventListener('DOMContentLoaded', () => {
         renderJuryTable();
         updateStatusBadge();
         renderActiveStats();
-    }
-
-    /* === GİZLİ: DÇ/PÇ Hesaplayıcı'ya aktar ve notları dağıt ("tobb" yazınca görünür) === */
-    const dcpcPanel = document.getElementById('sn-dcpc-panel');
-    const dcpcCourse = document.getElementById('sn-dcpc-course');
-    const dcpcCount = document.getElementById('sn-dcpc-count');
-    const dcpcProjects = document.getElementById('sn-dcpc-projects');
-    const SRC_LABELS = ['Ara Değ. 1 notu', 'Ara Değ. 2 notu', 'Final notu', 'Son not'];
-
-    function dcpcSettings() {
-        if (!state.dcpc) state.dcpc = { course: '', projects: [] };
-        return state.dcpc;
-    }
-    function defaultSrc(i, n) { return n === 1 ? 3 : Math.min(2, Math.floor(i * 3 / n)); }
-
-    function buildDcpcPanel() {
-        const api = window.GIT_DCPC;
-        if (!api || !dcpcPanel) return;
-        const s = dcpcSettings();
-        if (!s.course) {
-            const hit = api.courses.find(c => String(state.course || '').toLocaleUpperCase('tr').replace(/\s+/g, ' ').includes(c.code));
-            if (hit) s.course = hit.code;
-        }
-        dcpcCourse.innerHTML = '<option value="">Ders seçin</option>' + api.courses.map(c =>
-            `<option value="${esc(c.code)}" ${c.code === s.course ? 'selected' : ''}>${esc(c.code)} — ${esc(c.name)} (${c.criteria} kriter)</option>`).join('');
-        const n = Math.max(1, Math.min(10, s.projects.length || 3));
-        dcpcCount.value = n;
-        renderDcpcProjects(n);
-    }
-    function renderDcpcProjects(n) {
-        const s = dcpcSettings();
-        while (s.projects.length < n) s.projects.push({ name: `Proje ${s.projects.length + 1}`, src: null });
-        s.projects.length = n;
-        s.projects.forEach((p, i) => { if (p.src == null || p.src > 3) p.src = defaultSrc(i, n); });
-        dcpcProjects.innerHTML = s.projects.map((p, i) => `
-            <div class="sn-dcpc-proj">
-                <span class="sn-dcpc-n">${i + 1}</span>
-                <input type="text" value="${esc(p.name)}" data-i="${i}" class="sn-dcpc-name" aria-label="Proje ${i + 1} adı" />
-                <select data-i="${i}" class="sn-dcpc-src" aria-label="Proje ${i + 1} hangi nota dayanıyor">
-                    ${SRC_LABELS.map((l, k) => `<option value="${k}" ${p.src === k ? 'selected' : ''}>${l}</option>`).join('')}
-                </select>
-            </div>`).join('');
-        dcpcProjects.querySelectorAll('.sn-dcpc-name').forEach(el => el.addEventListener('input', () => { s.projects[+el.dataset.i].name = el.value; saveState(); }));
-        dcpcProjects.querySelectorAll('.sn-dcpc-src').forEach(el => el.addEventListener('change', () => { s.projects[+el.dataset.i].src = +el.value; saveState(); }));
-    }
-    if (dcpcPanel) {
-        dcpcCourse.addEventListener('change', () => { dcpcSettings().course = dcpcCourse.value; saveState(); });
-        dcpcCount.addEventListener('change', () => {
-            const n = Math.max(1, Math.min(10, parseInt(dcpcCount.value, 10) || 1));
-            dcpcCount.value = n;
-            const s = dcpcSettings();
-            if (s.projects.length !== n) { s.projects.length = Math.min(s.projects.length, n); s.projects.forEach(p => p.src = null); }
-            renderDcpcProjects(n); saveState();
-        });
-        document.getElementById('sn-dcpc-go').addEventListener('click', () => {
-            const api = window.GIT_DCPC, s = dcpcSettings();
-            if (!api) { alert('DÇ / PÇ Hesaplayıcı yüklenemedi. Sayfayı yenileyin.'); return; }
-            const course = api.courses.find(c => c.code === dcpcCourse.value);
-            if (!course) { alert('Önce bir ders seçin.'); dcpcCourse.focus(); return; }
-            if (!state.students.length) { alert('Aktarılacak öğrenci yok.'); return; }
-            const names = s.projects.map((p, i) => (p.name || '').trim() || `Proje ${i + 1}`);
-            if (new Set(names.map(x => x.toLocaleLowerCase('tr'))).size !== names.length) { alert('Proje adları birbirinden farklı olmalı.'); return; }
-            const wsum = state.weights.reduce((a, b) => a + (+b || 0), 0);
-            if (Math.abs(wsum - 100) > 0.001 && !confirm(`Ağırlık toplamı %${wsum}. Son notlar buna göre hesaplanacak. Yine de devam edilsin mi?`)) return;
-            if (api.hasData() && !confirm('DÇ / PÇ Hesaplayıcı\'daki mevcut tablo silinip yerine bu öğrenciler ve notlar yazılacak. Devam edilsin mi?')) return;
-            const rows = state.students.map(st => {
-                const total = Math.min(100, Math.round(cleanScore(calcMergeTotal(st)) * 100) / 100);
-                const parts = [st.m1, st.m2, st.m3].map(v => +v || 0);
-                return { name: st.name, no: st.no || '', target: total, bases: s.projects.map(p => p.src === 3 ? total : parts[p.src]) };
-            });
-            const n = api.importFromSonNot({ courseIdx: course.index, projects: names, rows, instructor: state.instructor });
-            switchMainTool('dcpc');
-            const tbl = document.getElementById('gradingTableContainer');
-            if (tbl) setTimeout(() => tbl.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-            alert(`${n} öğrenci aktarıldı. DÇ/PÇ ortalamaları Son Not'taki notlarla aynı.`);
-        });
-        buildDcpcPanel();
-
-        // "tobb" yazınca aç / kapat (yalnızca Son Not açıkken, yazı alanı dışında)
-        let snKeys = '';
-        document.addEventListener('keydown', e => {
-            const tag = e.target.tagName;
-            if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-            if (toolViews.sonnot.hidden || !e.key || e.key.length !== 1) return;
-            snKeys = (snKeys + e.key.toLocaleLowerCase('tr')).slice(-10);
-            if (snKeys.endsWith('tobb')) {
-                snKeys = '';
-                const on = document.body.classList.toggle('sn-secret-mode');
-                if (on) buildDcpcPanel();
-            }
-        });
     }
 
     renderAll();
