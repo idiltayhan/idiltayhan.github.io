@@ -399,7 +399,8 @@ select {
     gap: 6px;
 }
 
-#courseSelect {
+#courseSelect,
+#sn-course-select {
     border-color: var(--accent);
     background-color: #f4f5ff;
 }
@@ -636,10 +637,25 @@ button:active {
 
 .table-section-head {
     margin-bottom: 12px;
+    scroll-margin-top: 104px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 16px;
 }
 
 .table-section-head h2 {
     font-size: 22px;
+}
+
+.transfer-status {
+    color: var(--green);
+    background: var(--green-bg);
+    border: 1px solid var(--green-line);
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-weight: 600;
 }
 
 /* ------- DÇ/PÇ DEĞERLENDİRME TABLOSU (izole) ------- */
@@ -860,30 +876,26 @@ button:active {
     transition: width 0.35s ease;
 }
 
-/* ------- TERS HESAPLAMA (GİZLİ MOD) ------- */
-.cheat-col,
-.master-fill-section {
-    display: none !important;
-}
-
-body.cheat-mode .cheat-col {
-    display: table-cell !important;
-}
-
-body.cheat-mode .master-fill-section.has-data {
-    display: flex !important;
+/* Son not, uzun proje tablolarında da görünür kalır. */
+#gradingTableContainer .target-header,
+#gradingTableContainer .target-grade-cell {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    box-shadow: -2px 0 var(--orange-line);
+    text-align: center;
 }
 
 .target-grade-cell {
-    white-space: nowrap;
+    background: #fff8f1 !important;
 }
 
 .target-header {
-    background: var(--orange) !important;
+    background: #ac490f !important;
 }
 
-.target-grade-input {
-    width: 64px;
+#gradingTableContainer td input.target-grade-input {
+    width: 88px;
     padding: 6px;
     text-align: center;
     border: 1.5px solid var(--orange-line);
@@ -892,14 +904,14 @@ body.cheat-mode .master-fill-section.has-data {
     background: #fff7ee;
 }
 
-.target-grade-input:focus {
+#gradingTableContainer td input.target-grade-input:focus {
     border-color: var(--orange);
     outline: none;
 }
 
 .master-fill-section {
-    margin: 14px 0 20px;
-    padding: 14px 18px;
+    flex-basis: 100%;
+    padding: 10px 12px;
     display: flex;
     align-items: center;
     gap: 14px;
@@ -949,6 +961,38 @@ body.cheat-mode .master-fill-section.has-data {
     align-items: center;
     flex-wrap: wrap;
     gap: 6px;
+    min-width: 0;
+}
+
+.sn-course-fields {
+    display: grid;
+    flex: 0 0 100%;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 120px;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+    min-width: 0;
+}
+
+.sn-course-fields .field-row {
+    min-width: 0;
+    margin: 0;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: end;
+}
+
+.sn-course-fields select {
+    text-overflow: ellipsis;
+}
+
+.sn-transfer-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+#sn-push-dcpc-btn {
+    white-space: nowrap;
 }
 
 .xl-toolbar input[type="text"] {
@@ -1460,6 +1504,15 @@ body.cheat-mode .master-fill-section.has-data {
 }
 
 @media (max-width: 780px) {
+    .table-section-head {
+        scroll-margin-top: 140px;
+    }
+    .sn-course-fields {
+        grid-template-columns: minmax(0, 1fr) 98px;
+    }
+    .sn-course-fields .field-row:first-child {
+        grid-column: 1 / -1;
+    }
     .app-topbar-inner {
         flex-direction: column;
         align-items: stretch;
@@ -1499,6 +1552,19 @@ body.cheat-mode .master-fill-section.has-data {
 }
 
 @media (max-width: 680px) {
+    #gradingTableContainer .student-name-col {
+        position: static;
+    }
+    #gradingTableContainer .target-grade-cell {
+        padding-inline: 6px;
+    }
+    .xl-toolbar-group,
+    .sn-transfer-buttons {
+        width: 100%;
+    }
+    .sn-transfer-buttons button {
+        flex: 1 0 auto;
+    }
     .top {
         flex-direction: column;
         align-items: flex-start;
@@ -1529,5 +1595,12 @@ body.cheat-mode .master-fill-section.has-data {
     }
     .xl-toolbar input[type="text"] {
         width: 100%;
+    }
+}
+
+@media (max-width: 430px) {
+    .sn-course-fields {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
     }
 }
