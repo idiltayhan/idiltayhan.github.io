@@ -55,7 +55,7 @@ const studentRoster = (() => {
         return groups;
     }
 
-    function merge(current, incoming, create) {
+    function merge(current, incoming, create, applyRow) {
         if (!incoming.length) throw new Error('Listede öğrenci bulunamadı.');
         // Aynı numaranın ilk geçtiği yeri koru. İki farklı adı sessizce birleştirme.
         const seen = new Map(), rows = [];
@@ -101,17 +101,17 @@ const studentRoster = (() => {
                     throw new Error(`“${name}” için tek bir kayıt belirlenemedi. Öğrenci numaralarını kontrol edin.`);
                 }
             }
-            if (!match) return create(name, no);
-            used.add(match);
+            if (match) used.add(match);
             // Notları ve kimliği satır indeksinden bağımsız olarak öğrenciyle taşı.
-            return { ...match, name, no: no || number(match) };
+            const st = match ? { ...match, name, no: no || number(match) } : create(name, no);
+            return applyRow ? applyRow(st, row) : st;
         });
         const extra = current.filter(st => !used.has(st));
         const info = [`Liste sırası uygulandı. ${ordered.length - used.size} yeni öğrenci eklendi, ${used.size} kayıt eşleşti.`];
         if (extra.length) info.push(`Eşleşmeyen ${extra.length} eski kayıt notlarıyla birlikte tablonun sonunda tutuldu.`);
         if (incoming.length > rows.length) info.push(`Aynı numarayla tekrarlanan ${incoming.length - rows.length} satır atlandı.`);
         if (ambiguous) info.push('Aynı adı taşıyan bazı öğrencilerin numarası eksik. Bu öğrencilerin sırasını ve notlarını kontrol edin.');
-        return { students: ordered.concat(extra), message: info.join('\n') };
+        return { students: ordered.concat(extra), count: ordered.length, message: info.join('\n') };
     }
 
     return { readCSV, merge, groupByName };
@@ -149,6 +149,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const masterFillSection     = document.getElementById('masterFillSection');
     const masterFillButton      = document.getElementById('masterFillButton');
+    const transferStatus        = document.getElementById('dcpc-transfer-status');
+    const dcpcView              = document.getElementById('tool-dcpc');
+    let distributionVisible = false;
 
     const NOISE = 10;  // sabit gürültü aralığı ±10
 
@@ -167,7 +170,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (instructorNameInput.value.trim())
             parts.push(`Öğr. Gör.: ${instructorNameInput.value.trim()}`);
 
-        dynamicTableTitleDiv.innerHTML = parts.join(
+        dynamicTableTitleDiv.innerHTML = parts.map(escapeCell).join(
             ' <span class="title-separator">|</span> '
         );
         dynamicTableTitleDiv.style.display = parts.length ? 'block' : 'none';
@@ -178,11 +181,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     /* === Yapılandırma === */
-    setConfigButton.addEventListener('click', () => {
+    function renderConfiguration() {
         // Kriter sayısı elle girilmez; seçilen dersin bilgi paketinden gelir
         const p = +numProjectsInput.value, c = criteriaNames.length;
         if (!c) { alert('Önce Ders Bilgi Paketinden bir ders seçin.'); courseSelect.focus(); return; }
-        if (p < 1) { alert('Proje sayısı en az 1 olmalı.'); return; }
+        if (!Number.isSafeInteger(p) || p < 1) { alert('Proje sayısı pozitif tam sayı olmalı.'); return; }
 
         // Proje inputları
         projectNamesContainer.innerHTML = '<h4>Proje İsimleri</h4>';
@@ -190,7 +193,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const val = projectNames[i] ?? `Proje ${i+1}`;
             projectNamesContainer.innerHTML +=
                 `<div><label>Proje ${i+1}:</label>
-                  <input id="projectName${i}" type="text" value="${val}"></div>`;
+                  <input id="projectName${i}" type="text" value="${escapeCell(val)}"></div>`;
         }
 
         // Kriter inputları
@@ -205,7 +208,7 @@ document.addEventListener('DOMContentLoaded', () => {
             criteriaNamesContainer.innerHTML +=
               `<div class="criterion-config-item">
                  <label class="criteria-item-label">Kriter ${i+1}:</label>
-                 <input id="criteriaName${i}" class="criteria-item-name-input" value="${saved.name}">
+                 <input id="criteriaName${i}" class="criteria-item-name-input" value="${escapeCell(saved.name)}">
                  <label class="criteria-item-dcpc-label">DÇ:</label>
                  <select id="criteriaDC${i}" class="criteria-item-select">${dc}</select>
                  <label class="criteria-item-dcpc-label">PÇ:</label>
@@ -214,9 +217,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         namesConfigSection.style.display = 'block';
-        updatePlaceholder();
         renderTable();
-    });
+    }
+    setConfigButton.addEventListener('click', renderConfiguration);
 
     saveNamesButton.addEventListener('click', () => {
         const p = +numProjectsInput.value, c = criteriaNames.length;
@@ -252,14 +255,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     /* === Öğrenci === */
-    function createStudent(name, no = '') {
+    function createStudent(name, no = '', projects = projectNames, criteria = criteriaNames) {
         const id = 'dc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 11);
         const grades = {};
-        projectNames.forEach(p => {
+        projects.forEach(p => {
             grades[p] = {};
-            criteriaNames.forEach(c => grades[p][c.name] = 0);
+            criteria.forEach(c => grades[p][c.name] = 0);
         });
-        return { id, name, no, grades };
+        return { id, name, no, grades, finalScore: null };
     }
 
     addStudentButton.addEventListener('click', ()=>{
@@ -359,6 +362,80 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
 
+    /* Son Not ile aynı öğrenci listesi ve ders yapılandırması üzerinden çalış. */
+    function dcpcSnapshot() {
+        return {
+            dbCourse: COURSES_DB[courseSelect.value]?.code || '',
+            course: courseCodeInput.value.trim(),
+            instructor: instructorNameInput.value.trim(),
+            evaluationType: evaluationTypeInput.value,
+            projectCount: projectNames.length || +numProjectsInput.value || 3,
+            projects: [...projectNames],
+            students: students.map(st => ({ name: st.name, no: String(st.no ?? '').trim() }))
+        };
+    }
+
+    function receiveFinalScores(data) {
+        const index = COURSES_DB.findIndex(c => c.code === data.dbCourse);
+        if (index < 0) throw new Error('Önce bir ders seçin.');
+        if (!Number.isSafeInteger(data.projectCount) || data.projectCount < 1) {
+            throw new Error('Proje sayısı pozitif tam sayı olmalı.');
+        }
+        const course = COURSES_DB[index];
+        const current = dcpcSnapshot();
+        const switchingCourse = current.dbCourse && current.dbCourse !== course.code;
+        if (switchingCourse && students.length && !confirm(
+            `DÇ/PÇ’de ${current.dbCourse} açık. ${course.code} için yeni bir tablo oluşturulacak.\n` +
+            'Açık tablodaki kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?'
+        )) return false;
+
+        const keepSettings = !switchingCourse && criteriaNames.length > 0;
+        const criteria = keepSettings ? criteriaNames : course.criteria.map(c => ({ ...c }));
+        const projects = Array.from({ length: data.projectCount }, (_, i) =>
+            (keepSettings && projectNames[i]) || data.projects?.[i] || `Proje ${i + 1}`
+        );
+        if (new Set(projects).size !== projects.length) {
+            throw new Error('Proje adları çakışıyor. DÇ/PÇ’de proje adlarını kontrol edin.');
+        }
+
+        // Eşleştirme bitmeden açık tabloyu değiştirme. Aktarım kriter puanı üretmez.
+        const result = studentRoster.merge(switchingCourse ? [] : students, data.students,
+            (name, no) => createStudent(name, no, projects, criteria),
+            (st, row) => ({ ...st, finalScore: row.finalScore })
+        );
+        for (const st of result.students) {
+            for (const project of projects) {
+                const scores = st.grades[project] ??= {};
+                for (const c of criteria) scores[c.name] ??= 0;
+            }
+        }
+
+        courseSelect.value = String(index);
+        // Aynı derse yalnızca ders kodu geldiyse girilmiş şubeyi koru.
+        courseCodeInput.value = !switchingCourse && current.course && data.course === course.code
+            ? current.course : data.course || course.code;
+        instructorNameInput.value = data.instructor || (switchingCourse ? '' : current.instructor);
+        evaluationTypeInput.value = data.evaluationType;
+        numProjectsInput.value = String(data.projectCount);
+        projectNames = projects;
+        criteriaNames = criteria;
+        students = result.students;
+        updateDynamicTitle();
+        renderConfiguration();
+
+        const extra = students.length - result.count;
+        transferStatus.textContent = `${course.code} · ${result.count} öğrencinin son notu aktarıldı.` +
+            (extra ? ` Diğer ${extra} kayıt listenin sonunda korundu.` : '');
+        transferStatus.hidden = false;
+        return true;
+    }
+
+    window.dcpcGrades = Object.freeze({
+        courses: COURSES_DB.map(({ code, name }) => ({ code, name })),
+        snapshot: dcpcSnapshot,
+        receiveFinalScores
+    });
+
     /* === ÖĞRENCİ SİLME FONKSİYONU === */
     window.deleteStudent = (id) => {
         // Kullanıcıdan onay al
@@ -441,68 +518,54 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    /* Ana DOLDUR butonu: hedef girilmiş herkesi doldur */
+    // Boş puan ile sıfır puanı ayır. Değeri öğrencinin kayıt verisinde sakla.
+    window.updateFinalScore = (input, id) => {
+        const st = students.find(s => s.id === id);
+        if (!st) return;
+        const value = input.value === '' ? null : Number(input.value);
+        st.finalScore = Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
+        transferStatus.hidden = true;
+    };
+
     masterFillButton.addEventListener('click', () => {
-        const targets = {};  // id → {student, target}
-        let filled = 0;
-
-        students.forEach(st => {
-            const inp = document.getElementById(`target-${st.id}`);
-            if (!inp) return;
-            const val = parseFloat(inp.value);
-            if (isNaN(val) || val < 0 || val > 100) return;
-            targets[st.id] = { st, target: val };
-        });
-
-        if (Object.keys(targets).length === 0) {
-            alert('Hiçbir öğrenciye hedef not girilmemiş.'); return;
-        }
-
-        // Hedef değerlerini sakla
-        const savedTargets = {};
-        for (const id in targets) {
-            savedTargets[id] = targets[id].target;
-            fillStudentGrades(targets[id].st, targets[id].target);
-            filled++;
-        }
-
+        const targets = students.filter(st => Number.isFinite(st.finalScore) && st.finalScore >= 0 && st.finalScore <= 100);
+        if (!targets.length) { alert('Önce en az bir son not girin.'); return; }
+        targets.forEach(st => fillStudentGrades(st, st.finalScore));
         renderTable();
-
-        // Hedef inputları geri yükle
-        for (const id in savedTargets) {
-            const inp = document.getElementById(`target-${id}`);
-            if (inp) inp.value = savedTargets[id];
-        }
-
-        alert(`${filled} öğrencinin notları dağıtıldı.`);
+        alert(`${targets.length} öğrencinin notları dağıtıldı.`);
     });
 
-    const escapeCell = text => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const escapeCell = text => String(text ?? '').replace(/[&<>"]/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'
+    }[ch]));
 
     function renderTable(){
+        transferStatus.hidden = true;
         if(!projectNames.length||!criteriaNames.length){updatePlaceholder();classStats();return;}
         if(!students.length){updatePlaceholder();classStats();return;}
 
         // ---- YENİ BAŞLIK YAPISI ----
         let html = '<table><thead><tr><th rowspan="2" class="student-no-col">No</th><th rowspan="2" class="student-name-col">Öğrenci</th>';
-        projectNames.forEach(p=>html+=`<th colspan="${criteriaNames.length}" class="project-header">${p}</th>`);
-        html+='<th rowspan="2" class="final-grade-col">Ortalama</th><th rowspan="2" class="target-header cheat-col">Hedef Not</th><th rowspan="2">İşlem</th></tr><tr>';
-        projectNames.forEach(()=>criteriaNames.forEach(cr=>html+=`<th>${cr.name}</th>`));
+        projectNames.forEach(p=>html+=`<th colspan="${criteriaNames.length}" class="project-header">${escapeCell(p)}</th>`);
+        html+='<th rowspan="2" class="final-grade-col">Ortalama</th><th rowspan="2" class="target-header">Son Not</th><th rowspan="2">İşlem</th></tr><tr>';
+        projectNames.forEach(()=>criteriaNames.forEach(cr=>html+=`<th>${escapeCell(cr.name)}</th>`));
         html+='</tr></thead><tbody>';
 
         students.forEach(st=>{
-            const target = document.getElementById(`target-${st.id}`)?.value ?? '';
+            const target = st.finalScore ?? '';
             html+=`<tr><td class="student-no-col">${escapeCell(st.no)}</td><td class="student-name-col">${escapeCell(st.name)}</td>`;
             projectNames.forEach(p=>criteriaNames.forEach(cr=>{
                 html+=`<td><input type="number" min="0" max="100" value="${st.grades[p][cr.name]}"
-                        oninput="updateGrade(this,'${st.id}','${p}','${cr.name}')"
-                        onchange="updateGrade(this,'${st.id}','${p}','${cr.name}')"></td>`;
+                        oninput="updateGrade(this,'${st.id}',this.dataset.project,this.dataset.criterion)"
+                        onchange="updateGrade(this,'${st.id}',this.dataset.project,this.dataset.criterion)"
+                        data-project="${escapeCell(p)}" data-criterion="${escapeCell(cr.name)}"></td>`;
             }));
             html+=`<td id="final-${st.id}" class="final-grade-cell">${studentAverage(st).toFixed(2)}</td>`;
             
-            // ---- HEDEF NOT INPUT ----
-            html+=`<td class="target-grade-cell cheat-col">
-                     <input id="target-${st.id}" type="number" min="0" max="100" class="target-grade-input" value="${target}" placeholder="Not">
+            html+=`<td class="target-grade-cell">
+                     <input id="target-${st.id}" type="number" min="0" max="100" class="target-grade-input" value="${target}" step="any"
+                            aria-label="${escapeCell(st.name)} son not" placeholder="Not"
+                            oninput="updateFinalScore(this,'${st.id}')" onchange="updateFinalScore(this,'${st.id}')">
                    </td>`;
 
             // ---- SİL BUTONU ----
@@ -511,7 +574,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         html+='</tbody></table>';
         gradingTableContainer.innerHTML=html;
-        masterFillSection.classList.add('has-data');
+        masterFillSection.hidden = !distributionVisible;
         classStats();
     }
     function updatePlaceholder(){
@@ -520,7 +583,7 @@ document.addEventListener('DOMContentLoaded', () => {
               !criteriaNames.length ? 'Önce Ders Bilgi Paketinden bir ders seçin.' :
               !projectNames.length ? 'Proje ve kriter isimlerini kaydedin.' : 'Öğrenci ekleyin.'
           }</p>`;
-        masterFillSection.classList.remove('has-data');
+        masterFillSection.hidden = true;
     }
 
 
@@ -779,33 +842,10 @@ document.addEventListener('DOMContentLoaded', () => {
         /* 1) Not tablosu */
         const tbl = srcTbl.cloneNode(true);
 
-        // Hedef Not ve İşlem sütunlarını Excel'den çıkar.
-        // DİKKAT: Kör körüne "son 2 hücreyi sil" YAPMA — kriter başlığı
-        // satırında bu sütunlar olmadığı için son 2 kriter başlığı uçuyor.
-        // Onun yerine class/içerik ile tespit et.
-        tbl.querySelectorAll('tr').forEach(row => {
-            // Önce son hücre: "İşlem" başlığı veya Sil butonu içeren hücre mi?
-            let cells = row.querySelectorAll('th, td');
-            const last = cells[cells.length - 1];
-            if (last && (
-                last.textContent.trim() === 'İşlem' ||
-                last.querySelector('.delete-student-btn')
-            )) {
-                last.remove();
-            }
-
-            // Sonra yeni son hücre: Hedef Not sütunu mu?
-            cells = row.querySelectorAll('th, td');
-            const newLast = cells[cells.length - 1];
-            if (newLast && (
-                newLast.classList.contains('target-header') ||
-                newLast.classList.contains('target-grade-cell') ||
-                (newLast.classList.contains('cheat-col') &&
-                 newLast.textContent.trim() === 'Hedef Not')
-            )) {
-                newLast.remove();
-            }
-        });
+        // Mevcut Excel şablonunda yalnızca kriterler ve ortalama yer alır.
+        tbl.querySelectorAll('.target-header, .target-grade-cell').forEach(cell => cell.remove());
+        tbl.querySelector('thead tr:first-child th:last-child')?.remove();
+        tbl.querySelectorAll('.delete-student-btn').forEach(btn => btn.closest('td')?.remove());
 
         tbl.querySelectorAll('input').forEach(inp=>{
             const td=inp.parentNode; td.textContent=inp.value||'';
@@ -859,23 +899,23 @@ document.addEventListener('DOMContentLoaded', () => {
     exportExcelButton.addEventListener('click', exportTableToExcel);
 
 
-    /* === Gizli mod: "git" şifresi === */
+    /* Kısayol yalnızca dağıtım düğmesinin görünürlüğünü değiştirir. */
     let keyBuffer = '';
-    document.addEventListener('keydown', (e) => {
-        // Input/select içindeyken dinleme
-        const tag = e.target.tagName;
-        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-
-        keyBuffer += e.key.toLowerCase();
-        // Son 3 karakteri tut
-        if (keyBuffer.length > 10) keyBuffer = keyBuffer.slice(-10);
-
-        if (keyBuffer.endsWith('git')) {
-            document.body.classList.toggle('cheat-mode');
+    document.addEventListener('keydown', e => {
+        if (dcpcView.hidden || e.isComposing || e.ctrlKey || e.metaKey || e.altKey ||
+            e.target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) {
+            keyBuffer = '';
+            return;
+        }
+        if (e.key === 'Shift') return;
+        const key = e.key.toLowerCase().replace('i\u0307', 'i');
+        keyBuffer = (keyBuffer + key).slice(-3);
+        if (keyBuffer === 'git') {
+            distributionVisible = !distributionVisible;
+            masterFillSection.hidden = !distributionVisible || !students.length;
             keyBuffer = '';
         }
     });
-
 
     /* === İlk açılış === */
     updateDynamicTitle();
