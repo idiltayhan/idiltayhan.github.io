@@ -41,6 +41,7 @@ document.addEventListener('DOMContentLoaded', () => {
         heroTitle.textContent = heroMeta[tool].title;
         heroSubtitle.textContent = heroMeta[tool].subtitle;
         if (tool === 'sonnot') {
+            syncCourseFields();
             renderAll();
         }
         window.scrollTo({ top: 0, behavior: 'instant' });
@@ -59,7 +60,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const defaultState = () => ({
         term: '2025 - 2026 YILI BAHAR DÖNEMİ',
-        course: 'GİT 321 DERSİ',
+        course: '',
+        dbCourse: '',
+        evaluationType: '',
+        projectCount: null,
+        projects: [],
         instructor: 'Öğr. Gör. İdil Özdemir',
         date: todayStr,
         labels: [
@@ -106,6 +111,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const csvInput = document.getElementById('sn-csv-input');
     const csvBtn = document.getElementById('sn-csv-btn');
     const pullDcpcBtn = document.getElementById('sn-pull-dcpc-btn');
+    const pushDcpcBtn = document.getElementById('sn-push-dcpc-btn');
+    const courseSelect = document.getElementById('sn-course-select');
+    const evaluationType = document.getElementById('sn-evaluation-type');
+    const projectCount = document.getElementById('sn-num-projects');
+    const dcpc = window.dcpcGrades;
     const addJuryBtn = document.getElementById('sn-add-jury-btn');
     const transferFinalBtn = document.getElementById('sn-transfer-final-btn');
     const clearBtn = document.getElementById('sn-clear-btn');
@@ -220,6 +230,52 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    /* Dersler ve değerlendirme seçenekleri iki araçta da aynı kaynaktan gelir. */
+    dcpc.courses.forEach(({ code, name }) => {
+        const option = document.createElement('option');
+        option.value = code;
+        option.textContent = code + ' — ' + name;
+        courseSelect.appendChild(option);
+    });
+    evaluationType.innerHTML = document.getElementById('evaluationType').innerHTML;
+
+    const plainCode = s => s.toUpperCase().replace(/İ/g, 'I').replace(/\s+/g, '');
+    const codePrefix = label => plainCode(label).match(/^(GIT|GRT|BLT)\d{3}(?!\d)/)?.[0];
+    const courseForLabel = label => dcpc.courses.find(c => plainCode(c.code) === codePrefix(label))?.code || '';
+
+    function syncCourseFields() {
+        const current = dcpc.snapshot();
+        const selected = state.dbCourse || courseForLabel(state.course);
+        if (!selected && !state.course && current.dbCourse) {
+            state.dbCourse = current.dbCourse;
+            state.course = current.course || current.dbCourse;
+            if (current.instructor) state.instructor = current.instructor;
+        }
+        courseSelect.value = state.dbCourse || selected;
+        evaluationType.value = state.evaluationType || current.evaluationType;
+        projectCount.value = state.projectCount ?? current.projectCount;
+    }
+
+    courseSelect.addEventListener('change', () => {
+        const code = courseSelect.value;
+        if (code !== state.dbCourse) state.projects = [];
+        if (!code || courseForLabel(state.course) !== code) state.course = code;
+        state.dbCourse = code;
+        saveState();
+        renderAll();
+    });
+    evaluationType.addEventListener('change', () => {
+        state.evaluationType = evaluationType.value;
+        saveState();
+    });
+    projectCount.addEventListener('input', () => {
+        const count = Number(projectCount.value);
+        if (Number.isSafeInteger(count) && count > 0) {
+            state.projectCount = count;
+            saveState();
+        }
+    });
+
     /* === ÖĞRENCİ İŞLEMLERİ === */
     function addStudentFromInput() {
         const name = studentInput.value.trim();
@@ -246,7 +302,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderAll();
     });
 
-    function importStudents(rows, fromDcpc = false) {
+    function importStudents(rows, source = null) {
         let result;
         try {
             result = studentRoster.merge(state.students, rows, createStudent);
@@ -255,11 +311,14 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         state.students = result.students;
-        if (fromDcpc) {
-            const course = document.getElementById('courseCode')?.value.trim();
-            const instructor = document.getElementById('instructorName')?.value.trim();
-            if (course) state.course = course;
-            if (instructor) state.instructor = instructor;
+        if (source) {
+            state.dbCourse = source.dbCourse || courseForLabel(source.course);
+            state.course = source.course || source.dbCourse || state.course;
+            state.instructor = source.instructor || state.instructor;
+            state.evaluationType = source.evaluationType;
+            state.projectCount = source.projectCount;
+            state.projects = source.projects;
+            syncCourseFields();
         }
         saveState();
         renderAll();
@@ -287,15 +346,48 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     pullDcpcBtn.addEventListener('click', () => {
-        const rows = Array.from(document.querySelectorAll('#gradingTableContainer tbody tr'), tr => ({
-            name: tr.querySelector('.student-name-col')?.textContent.trim() || '',
-            no: tr.querySelector('.student-no-col')?.textContent.trim() || ''
-        })).filter(row => row.name);
-        if (!rows.length) {
+        const source = dcpc.snapshot();
+        if (!source.students.length) {
             alert('DÇ / PÇ Hesaplayıcı tablosunda henüz öğrenci yok.');
             return;
         }
-        importStudents(rows, true);
+        importStudents(source.students, source);
+    });
+
+    pushDcpcBtn.addEventListener('click', () => {
+        if (!state.students.length) { alert('Aktarılacak öğrenci yok.'); return; }
+        const code = courseSelect.value;
+        if (!code) { alert('Önce bir ders seçin.'); courseSelect.focus(); return; }
+        const count = Number(projectCount.value);
+        if (!Number.isSafeInteger(count) || count < 1) {
+            alert('Proje sayısı pozitif tam sayı olmalı.');
+            projectCount.focus();
+            return;
+        }
+        // Her iki sekmede de aynı kaynak kullanılır. Jüri notu önce Finale aktarılır.
+        const rows = state.students.map(st => ({
+            name: st.name, no: st.no || '', finalScore: cleanScore(calcMergeTotal(st))
+        }));
+        if (rows.some(st => !Number.isFinite(st.finalScore) || st.finalScore < 0 || st.finalScore > 100)) {
+            alert('Son notlar 0 ile 100 arasında olmalı. Birleştirme tablosundaki ağırlıkları kontrol edin.');
+            return;
+        }
+        const settings = {
+            dbCourse: code, course: state.course.trim() || code,
+            evaluationType: evaluationType.value, projectCount: count
+        };
+        try {
+            if (!dcpc.receiveFinalScores({ ...settings, instructor: state.instructor,
+                projects: state.projects, students: rows })) return;
+        } catch (err) {
+            alert(err.message);
+            return;
+        }
+        Object.assign(state, settings);
+        state.projects = dcpc.snapshot().projects;
+        saveState();
+        switchMainTool('dcpc');
+        document.getElementById('dcpc-table-head').scrollIntoView({ block: 'start' });
     });
 
     clearBtn.addEventListener('click', () => {
@@ -339,6 +431,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.snSetMeta = (field, val) => {
         state[field] = val;
+        if (field === 'course') {
+            const code = courseForLabel(val);
+            if (codePrefix(val) && code !== state.dbCourse) {
+                state.dbCourse = code;
+                state.projects = [];
+                courseSelect.value = code;
+            }
+        }
         saveState();
     };
 
@@ -1005,5 +1105,6 @@ document.addEventListener('DOMContentLoaded', () => {
         renderActiveStats();
     }
 
+    syncCourseFields();
     renderAll();
 });
