@@ -175,38 +175,43 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const reader = new FileReader();
         reader.onload = (ev) => {
-            const text = ev.target.result;
-            const lines = text.split(/\r?\n/).filter(l => l.trim());
-            if (lines.length < 2) { alert('CSV boş veya geçersiz.'); return; }
+            // Dosyanın tamamı tek seferde, tırnak içindeki satır sonları da dikkate alınarak okunur
+            const rows = parseCSV(ev.target.result);
+            if (rows.length < 2) { alert('CSV boş veya geçersiz.'); return; }
 
-            // Başlık satırını parse et
-            const headers = parseCSVLine(lines[0]).map(h => h.trim().toLowerCase());
-            const adIdx    = headers.findIndex(h => h === 'ad');
-            const soyadIdx = headers.findIndex(h => h === 'soyad');
-            const noIdx    = headers.findIndex(h => h === 'numara');
+            const norm = h => h.trim().toLocaleLowerCase('tr');
+            const headers = rows[0].map(norm);
+            const adIdx    = headers.indexOf('ad');
+            const soyadIdx = headers.indexOf('soyad');
+            const noIdx    = headers.indexOf('numara');
 
             if (adIdx === -1 || soyadIdx === -1) {
                 alert('"Ad" ve "Soyad" sütunları bulunamadı.'); return;
             }
 
             let added = 0, skipped = 0;
-            for (let i = 1; i < lines.length; i++) {
-                const cols = parseCSVLine(lines[i]);
+            const stamp = Date.now().toString();
+            for (let i = 1; i < rows.length; i++) {
+                const cols  = rows[i];
                 const ad    = (cols[adIdx]    || '').trim();
                 const soyad = (cols[soyadIdx] || '').trim();
                 const no    = noIdx !== -1 ? (cols[noIdx] || '').trim() : '';
 
                 if (!ad && !soyad) continue;
 
-                const fullName = `${ad} ${soyad}`.trim();
-                if (students.some(s => s.name === fullName)) { skipped++; continue; }
+                const fullName = `${ad} ${soyad}`.replace(/\s+/g, ' ').trim();
+                // Numara varsa aynı öğrenci numarayla tanınır; aynı isimli iki farklı öğrenci de eklenir
+                const exists = no
+                    ? students.some(s => s.no === no)
+                    : students.some(s => s.name === fullName);
+                if (exists) { skipped++; continue; }
 
-                const st = { id: Date.now().toString() + '_' + i, name: fullName, no, grades: {} };
+                const st = { id: `${stamp}_${i}`, name: fullName, no, grades: {} };
                 projectNames.forEach(p => {
                     st.grades[p] = {};
                     criteriaNames.forEach(c => st.grades[p][c.name] = 0);
                 });
-                students.push(st);
+                students.push(st);   // dosyadaki sırayla eklenir
                 added++;
             }
 
@@ -217,27 +222,37 @@ document.addEventListener('DOMContentLoaded', () => {
         csvFileInput.value = '';  // aynı dosya tekrar seçilebilsin
     });
 
-    // CSV satırını parse et (tırnak içi virgülleri doğru işle)
-    function parseCSVLine(line) {
-        const result = [];
-        let current = '', inQuotes = false;
-        for (let i = 0; i < line.length; i++) {
-            const ch = line[i];
+    // CSV'nin tamamını satır ve hücrelere ayır.
+    // Tırnak içindeki virgül ve satır sonlarını, Excel'in UTF-8 imzasını (BOM)
+    // ve Türkçe Excel'in kullandığı noktalı virgül ayırıcısını doğru işler.
+    function parseCSV(text) {
+        text = text.replace(/^\uFEFF/, '');
+        const first = text.split(/\r?\n/, 1)[0];
+        const count = ch => first.split(ch).length - 1;
+        const sep = [',', ';', '\t'].reduce((a, b) => count(b) > count(a) ? b : a, ',');
+
+        const rows = [];
+        let row = [], cur = '', inQuotes = false;
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
             if (inQuotes) {
                 if (ch === '"') {
-                    if (line[i + 1] === '"') { current += '"'; i++; }
+                    if (text[i + 1] === '"') { cur += '"'; i++; }
                     else inQuotes = false;
-                } else current += ch;
-            } else {
-                if (ch === '"') inQuotes = true;
-                else if (ch === ',') { result.push(current); current = ''; }
-                else current += ch;
-            }
+                } else cur += ch;
+            } else if (ch === '"') inQuotes = true;
+            else if (ch === sep) { row.push(cur); cur = ''; }
+            else if (ch === '\n' || ch === '\r') {
+                if (ch === '\r' && text[i + 1] === '\n') i++;
+                row.push(cur); cur = '';
+                if (row.some(c => c.trim())) rows.push(row);
+                row = [];
+            } else cur += ch;
         }
-        result.push(current);
-        return result;
+        row.push(cur);
+        if (row.some(c => c.trim())) rows.push(row);
+        return rows;
     }
-
 
     /* === Ders Bilgi Paketinden Kriter Yükle (gömülü veri) === */
     const COURSES_DB = [{"code": "GİT 101", "name": "Temel Tasarım I", "criteria": [{"name": "Kompozisyon", "dc": 1, "pc": 1}, {"name": "İşçilik", "dc": 2, "pc": 4}, {"name": "Özgünlük", "dc": 3, "pc": 5}, {"name": "Estetik", "dc": 4, "pc": 7}]}, {"code": "GİT 106", "name": "Görsel İletişim Tasarımının Sosyolojik Temelleri", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 1}, {"name": "Bağlam", "dc": 2, "pc": 2}, {"name": "Yorumlama", "dc": 3, "pc": 10}, {"name": "İlişkilendirme", "dc": 4, "pc": 10}, {"name": "Eleştirel Yaklaşım", "dc": 5, "pc": 11}]}, {"code": "GİT 410", "name": "Portfolyo Tasarımı ve Sunu Teknikleri", "criteria": [{"name": "Üretim Kalitesi", "dc": 1, "pc": 4}, {"name": "Strateji", "dc": 2, "pc": 8}, {"name": "Kürasyon", "dc": 3, "pc": 11}, {"name": "Sunum Kalitesi", "dc": 4, "pc": 12}]}, {"code": "GRT 418", "name": "İletişim Hukuku ve Etiği", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 3}, {"name": "İlişkilendirme", "dc": 2, "pc": 3}, {"name": "İnceleme", "dc": 3, "pc": 3}, {"name": "Eleştirel Çözümleme", "dc": 4, "pc": 11}, {"name": "Dijital Farkındalık", "dc": 5, "pc": 14}]}, {"code": "GRT 422", "name": "Tasarım Stüdyosu VI", "criteria": [{"name": "Konsept Özgünlüğü", "dc": 1, "pc": 5}, {"name": "Üretim Kalitesi", "dc": 2, "pc": 6}, {"name": "Süreç Yönetimi", "dc": 3, "pc": 8}, {"name": "Eleştirel Yaklaşım", "dc": 4, "pc": 11}, {"name": "Sunum Kalitesi", "dc": 5, "pc": 12}]}, {"code": "GRT 407", "name": "Hareketli Grafik Tasarımı", "criteria": [{"name": "Format Hakimiyeti", "dc": 1, "pc": 2}, {"name": "Yazılım Becerisi", "dc": 2, "pc": 4}, {"name": "Canlandırma", "dc": 3, "pc": 6}, {"name": "Kurgusal Estetik", "dc": 4, "pc": 7}]}, {"code": "GİT 423", "name": "Web Tasarımı", "criteria": [{"name": "Teknik Uyum", "dc": 1, "pc": 2}, {"name": "Araç Hakimiyeti", "dc": 2, "pc": 4}, {"name": "Arayüz Estetiği", "dc": 3, "pc": 7}, {"name": "Planlama", "dc": 4, "pc": 8}]}, {"code": "GRT 405", "name": "Reklam Tasarımı", "criteria": [{"name": "Etik Uygunluk", "dc": 2, "pc": 3}, {"name": "Konsept", "dc": 3, "pc": 5}, {"name": "Tasarım Becerisi", "dc": 4, "pc": 6}, {"name": "Strateji", "dc": 5, "pc": 8}, {"name": "Analiz", "dc": 6, "pc": 11}]}, {"code": "GRT 421", "name": "Tasarım Stüdyosu V", "criteria": [{"name": "Konsept", "dc": 1, "pc": 5}, {"name": "Üretim", "dc": 2, "pc": 6}, {"name": "Süreç Yönetimi", "dc": 3, "pc": 8}, {"name": "Kritik", "dc": 4, "pc": 11}, {"name": "Sunum", "dc": 5, "pc": 12}]}, {"code": "GİT 317", "name": "Yapay Zeka Destekli Sayısal Video Kurgu", "criteria": [{"name": "Teknik Hakimiyet", "dc": 1, "pc": 2}, {"name": "Yazılım Kullanımı", "dc": 2, "pc": 4}, {"name": "Ritim ve Akış", "dc": 3, "pc": 6}, {"name": "YZ Entegrasyonu", "dc": 4, "pc": 13}, {"name": "Etik", "dc": 5, "pc": 14}]}, {"code": "GRT 304", "name": "Ambalaj Tasarımı", "criteria": [{"name": "Teknik", "dc": 1, "pc": 4}, {"name": "Görselleştirme", "dc": 2, "pc": 6}, {"name": "Form ve İşlev", "dc": 3, "pc": 7}, {"name": "Proje Yönetimi", "dc": 4, "pc": 8}]}, {"code": "GRT 322", "name": "Tasarım Stüdyosu IV", "criteria": [{"name": "Uygulama Becerisi", "dc": 1, "pc": 4}, {"name": "Konsept", "dc": 2, "pc": 5}, {"name": "Uygulanabilirlik", "dc": 3, "pc": 6}, {"name": "Süreç Yönetimi", "dc": 4, "pc": 8}, {"name": "Stil Tutarlılığı", "dc": 5, "pc": 11}]}, {"code": "GİT 309", "name": "3D Modelleme", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Modelleme", "dc": 2, "pc": 4}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "Render Estetiği", "dc": 4, "pc": 7}]}, {"code": "GRT 313", "name": "Sanat ve Tasarım Tarihi", "criteria": [{"name": "Tarihsel Bilgi", "dc": 1, "pc": 1}, {"name": "Tarihsel Bağlam", "dc": 2, "pc": 10}, {"name": "Estetik Bağlam", "dc": 3, "pc": 9}, {"name": "Kültürel Okuma", "dc": 4, "pc": 10}, {"name": "Analiz", "dc": 5, "pc": 11}]}, {"code": "GRT 303", "name": "Masaüstü Yayıncılık", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Mizanpaj", "dc": 2, "pc": 4}, {"name": "Hiyerarşi", "dc": 3, "pc": 6}, {"name": "Editoryal Estetik", "dc": 4, "pc": 7}]}, {"code": "GRT 321", "name": "Tasarım Stüdyosu III", "criteria": [{"name": "Uygulama", "dc": 1, "pc": 4}, {"name": "Konsept", "dc": 2, "pc": 5}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "Süreç Yönetimi", "dc": 4, "pc": 8}, {"name": "Bağlam", "dc": 5, "pc": 11}]}, {"code": "GİT 204", "name": "Tipografi", "criteria": [{"name": "Kuram", "dc": 1, "pc": 1}, {"name": "Teknik Uygulama", "dc": 2, "pc": 4}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "Hiyerarşi", "dc": 4, "pc": 7}]}, {"code": "GİT 212", "name": "Tasarımda Algı", "criteria": [{"name": "Kuram", "dc": 1, "pc": 1}, {"name": "Bağlam", "dc": 2, "pc": 9}, {"name": "İlişkilendirme", "dc": 3, "pc": 10}, {"name": "Analiz", "dc": 4, "pc": 11}]}, {"code": "GİT 222", "name": "Tasarım Stüdyosu II", "criteria": [{"name": "Uygulama", "dc": 1, "pc": 4}, {"name": "Konsept", "dc": 2, "pc": 5}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "İşlev ve Estetik", "dc": 4, "pc": 7}, {"name": "Süreç Yönetimi", "dc": 5, "pc": 8}]}, {"code": "GİT 205", "name": "Temel Fotoğrafçılık", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Araç Hakimiyeti", "dc": 2, "pc": 4}, {"name": "Kompozisyon", "dc": 3, "pc": 6}, {"name": "Fotografik Estetik", "dc": 4, "pc": 7}]}, {"code": "GİT 203", "name": "İllüstrasyon", "criteria": [{"name": "Teknik", "dc": 1, "pc": 4}, {"name": "Konsept", "dc": 2, "pc": 5}, {"name": "Üslup", "dc": 3, "pc": 6}, {"name": "Kompozisyon", "dc": 4, "pc": 7}]}, {"code": "GİT 217", "name": "Bilgisayar Destekli Tasarım I", "criteria": [{"name": "Format Hakimiyeti", "dc": 1, "pc": 2}, {"name": "Yazılım", "dc": 2, "pc": 4}, {"name": "Vektörel Çizim", "dc": 3, "pc": 6}, {"name": "Kompozisyon", "dc": 4, "pc": 7}]}, {"code": "GİT 221", "name": "Tasarım Stüdyosu I", "criteria": [{"name": "Uygulama", "dc": 1, "pc": 4}, {"name": "Konsept", "dc": 2, "pc": 5}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "İşlev ve Estetik", "dc": 4, "pc": 7}, {"name": "Süreç Yönetimi", "dc": 5, "pc": 8}]}, {"code": "GİT 102", "name": "Temel Tasarım II", "criteria": [{"name": "Kuram", "dc": 1, "pc": 1}, {"name": "Uygulama", "dc": 2, "pc": 4}, {"name": "Soyutlama", "dc": 3, "pc": 5}, {"name": "Görselleştirme", "dc": 4, "pc": 6}, {"name": "Kompozisyon", "dc": 5, "pc": 7}]}, {"code": "GİT 119", "name": "Dijital Tasarım ve Yapay Zekaya Giriş", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Yazılım Becerisi", "dc": 2, "pc": 4}, {"name": "YZ Entegrasyonu", "dc": 3, "pc": 13}, {"name": "Etik ve Özgünlük", "dc": 4, "pc": 14}]}, {"code": "GİT 218", "name": "Bilgisayar Destekli Tasarım II", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Yazılım Becerisi", "dc": 2, "pc": 4}, {"name": "Doku Tasarımı", "dc": 3, "pc": 6}, {"name": "Render Estetiği", "dc": 4, "pc": 7}]}, {"code": "BLT 406", "name": "Görsel Efekt Tasarımı", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Yazılım", "dc": 2, "pc": 4}, {"name": "Efekt Tasarımı", "dc": 3, "pc": 6}, {"name": "Kompozisyon", "dc": 4, "pc": 7}]}, {"code": "GİT 313", "name": "İleri Tipografi", "criteria": [{"name": "Teknik Hakimiyet", "dc": 1, "pc": 4}, {"name": "Kavramsal Yaklaşım", "dc": 2, "pc": 5}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "Estetik ve İşlev", "dc": 4, "pc": 7}, {"name": "Kültürel Bağlam", "dc": 5, "pc": 10}]}, {"code": "GİT 414", "name": "Bilgilendirme Tasarımı", "criteria": [{"name": "Uygulama", "dc": 1, "pc": 4}, {"name": "Görselleştirme", "dc": 2, "pc": 6}, {"name": "İşlev ve Estetik", "dc": 3, "pc": 7}, {"name": "Süreç Yönetimi", "dc": 4, "pc": 8}]}, {"code": "GİT 424", "name": "3D Animasyon", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Yazılım Becerisi", "dc": 2, "pc": 4}, {"name": "Canlandırma", "dc": 3, "pc": 6}, {"name": "Sinematik Estetik", "dc": 4, "pc": 7}]}, {"code": "GİT 206", "name": "Görsel Kültür ve Tasarım Eleştirisi", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 1}, {"name": "Çözümleme", "dc": 2, "pc": 10}, {"name": "Kültürel Okuma", "dc": 3, "pc": 10}, {"name": "Estetik Karşılaştırma", "dc": 4, "pc": 9}, {"name": "Eleştirel Değerlendirme", "dc": 5, "pc": 11}]}, {"code": "GİT 307", "name": "Eleştirel Medya Okuryazarlığı", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 2}, {"name": "Çözümleme", "dc": 2, "pc": 10}, {"name": "Doğrulama Yöntemleri", "dc": 3, "pc": 11}, {"name": "Eleştirel Değerlendirme", "dc": 4, "pc": 11}, {"name": "Etik Yaklaşım", "dc": 5, "pc": 3}]}, {"code": "GİT 308", "name": "Bütünleşik Pazarlama İletişimi", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 1}, {"name": "Hedef Kitle Analizi", "dc": 2, "pc": 8}, {"name": "Yaratıcı Strateji", "dc": 3, "pc": 5}, {"name": "Kampanya Planlama", "dc": 4, "pc": 8}, {"name": "Değerlendirme", "dc": 5, "pc": 11}]}, {"code": "GİT 314", "name": "Sürdürülebilir Tasarım", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 1}, {"name": "Çevresel Etki Analizi", "dc": 2, "pc": 11}, {"name": "Malzeme ve Üretim", "dc": 3, "pc": 8}, {"name": "Eleştirel İnceleme", "dc": 4, "pc": 11}, {"name": "Özgün Çözüm", "dc": 5, "pc": 5}]}, {"code": "GİT 418", "name": "Görsel İletişimde Yaratıcı Kodlama", "criteria": [{"name": "Algoritmik Düşünme", "dc": 1, "pc": 4}, {"name": "Görsel Üretim", "dc": 2, "pc": 6}, {"name": "Etkileşim ve Üretkenlik", "dc": 3, "pc": 6}, {"name": "Veri Görselleştirme", "dc": 4, "pc": 7}, {"name": "Proje Geliştirme", "dc": 5, "pc": 8}]}, {"code": "GİT 420", "name": "Tasarımda Topluma Hizmet Uygulamaları", "criteria": [{"name": "İhtiyaç Analizi", "dc": 1, "pc": 8}, {"name": "Kavrama", "dc": 2, "pc": 1}, {"name": "Kapsayıcı Tasarım", "dc": 3, "pc": 7}, {"name": "Proje Yönetimi", "dc": 4, "pc": 8}, {"name": "Etik ve Toplumsal Etki", "dc": 5, "pc": 3}]}];
