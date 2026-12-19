@@ -1531,32 +1531,3 @@ body.cheat-mode .master-fill-section.has-data {
         width: 100%;
     }
 }
-
-/* === Gizli: DÇ/PÇ'ye aktar paneli ("tobb") === */
-.sn-dcpc { display: none; }
-body.sn-secret-mode .sn-dcpc {
-    display: grid;
-    gap: 12px;
-    padding: 18px 20px;
-    margin-bottom: 14px;
-    background: #fff;
-    border: 1px solid var(--line);
-    border-left: 5px solid var(--lime);
-    border-radius: 5px;
-    box-shadow: var(--shadow);
-}
-.sn-dcpc-head { display: grid; gap: 3px; }
-.sn-dcpc-head strong { font-family: var(--display); font-size: 17px; }
-.sn-dcpc-head span, .sn-dcpc-hint { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin: 0; }
-.sn-dcpc-row { display: grid; grid-template-columns: minmax(0, 1fr) 130px; gap: 12px; }
-.sn-dcpc-field { display: grid; gap: 5px; font-size: 13px; font-weight: 700; }
-.sn-dcpc-label { font-size: 13px; font-weight: 700; }
-.sn-dcpc-projects { display: grid; gap: 6px; }
-.sn-dcpc-proj { display: grid; grid-template-columns: 26px minmax(0, 1fr) 170px; gap: 8px; align-items: center; }
-.sn-dcpc-n { font-weight: 700; color: var(--muted); text-align: center; }
-#sn-dcpc-go { justify-self: start; padding: 12px 20px; font-weight: 700; }
-@media (max-width: 640px) {
-    .sn-dcpc-row { grid-template-columns: 1fr; }
-    .sn-dcpc-proj { grid-template-columns: 22px minmax(0, 1fr); }
-    .sn-dcpc-proj select { grid-column: 2; }
-}
