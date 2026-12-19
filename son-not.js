@@ -176,67 +176,14 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
 
-    // CSV'nin tamamını satır ve hücrelere ayırır: Excel'in UTF-8 imzası (BOM),
-    // Türkçe Excel'in noktalı virgül ayırıcısı ve tırnak içindeki satır sonları dahil.
-    function parseCSV(text) {
-        text = text.replace(/^\uFEFF/, '');
-        const first = text.split(/\r?\n/, 1)[0];
-        const count = ch => first.split(ch).length - 1;
-        const sep = [',', ';', '\t'].reduce((a, b) => count(b) > count(a) ? b : a, ',');
-        const rows = [];
-        let row = [], cur = '', inQuotes = false;
-        for (let i = 0; i < text.length; i++) {
-            const ch = text[i];
-            if (inQuotes) {
-                if (ch === '"') {
-                    if (text[i + 1] === '"') { cur += '"'; i++; }
-                    else inQuotes = false;
-                } else cur += ch;
-            } else if (ch === '"') inQuotes = true;
-            else if (ch === sep) { row.push(cur); cur = ''; }
-            else if (ch === '\n' || ch === '\r') {
-                if (ch === '\r' && text[i + 1] === '\n') i++;
-                row.push(cur); cur = '';
-                if (row.some(c => c.trim())) rows.push(row);
-                row = [];
-            } else cur += ch;
+    // Yalnızca adaşlar için numara göster. Tablolar ve Excel aynı etiketi kullanır.
+    function labeledStudents() {
+        const labels = new Map();
+        for (const group of studentRoster.groupByName(state.students).values()) {
+            if (group.length < 2) continue;
+            group.forEach((st, i) => labels.set(st, `${st.name} (${st.no || 'numarasız ' + (i + 1)})`));
         }
-        row.push(cur);
-        if (row.some(c => c.trim())) rows.push(row);
-        return rows;
-    }
-
-    const cleanName = n => String(n || '').replace(/\s+/g, ' ').trim();
-    const nameKey = n => cleanName(n).toLocaleLowerCase('tr');
-
-    // Gelen listeyi (dosyadaki/tablodaki sırayla) mevcut listeyle birleştirir.
-    // Aynı öğrenci numarayla, numara yoksa adla tanınır; aynı adlı iki farklı öğrenci de eklenir.
-    // Sonuçta liste gelen sırayı izler; listede olup gelen listede olmayanlar sona kalır.
-    function mergeStudentList(incoming) {
-        const pool = [...state.students];
-        const ordered = [];
-        let added = 0, kept = 0;
-        incoming.forEach(({ name, no }) => {
-            name = cleanName(name); no = String(no || '').trim();
-            if (!name) return;
-            let idx = no ? pool.findIndex(s => s.no && s.no === no) : -1;
-            if (idx === -1) idx = pool.findIndex(s => nameKey(s.name) === nameKey(name) && (!no || !s.no));
-            if (idx !== -1) {
-                const st = pool.splice(idx, 1)[0];
-                if (no && !st.no) st.no = no;
-                ordered.push(st); kept++;
-            } else {
-                ordered.push(createStudent(name, no)); added++;
-            }
-        });
-        state.students = ordered.concat(pool);
-        return { added, kept, extra: pool.length };
-    }
-
-    // Dosyayı UTF-8 okur; Türkçe karakterler bozuk çıkarsa Windows-1254 (Türkçe Excel) olarak yeniden okur.
-    function decodeCSV(buf) {
-        try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
-        catch { return new TextDecoder('windows-1254').decode(buf); }
+        return state.students.map(st => ({ st, label: labels.get(st) || st.name }));
     }
 
     function updateStatusBadge() {
@@ -299,56 +246,56 @@ document.addEventListener('DOMContentLoaded', () => {
         renderAll();
     });
 
+    function importStudents(rows, fromDcpc = false) {
+        let result;
+        try {
+            result = studentRoster.merge(state.students, rows, createStudent);
+        } catch (err) {
+            alert(err.message + ' Tablo değiştirilmedi.');
+            return;
+        }
+        state.students = result.students;
+        if (fromDcpc) {
+            const course = document.getElementById('courseCode')?.value.trim();
+            const instructor = document.getElementById('instructorName')?.value.trim();
+            if (course) state.course = course;
+            if (instructor) state.instructor = instructor;
+        }
+        saveState();
+        renderAll();
+        alert(result.message);
+    }
+
     csvBtn.addEventListener('click', () => csvInput.click());
     csvInput.addEventListener('change', e => {
         const file = e.target.files[0];
         if (!file) return;
         const reader = new FileReader();
         reader.onload = ev => {
-            const rows = parseCSV(decodeCSV(ev.target.result));
-            if (rows.length < 2) { alert('CSV boş veya geçersiz.'); return; }
-            const headers = rows[0].map(h => h.trim().toLocaleLowerCase('tr'));
-            const adIdx = headers.indexOf('ad');
-            const soyadIdx = headers.indexOf('soyad');
-            const noIdx = headers.indexOf('numara');
-            if (adIdx === -1 || soyadIdx === -1) {
-                alert('"Ad" ve "Soyad" sütunları bulunamadı.');
+            let rows;
+            try {
+                rows = studentRoster.readCSV(ev.target.result);
+            } catch (err) {
+                alert(err.message + ' Tablo değiştirilmedi.');
                 return;
             }
-            const incoming = rows.slice(1).map(cols => ({
-                name: `${cols[adIdx] || ''} ${cols[soyadIdx] || ''}`,
-                no: noIdx !== -1 ? cols[noIdx] : ''
-            }));
-            const r = mergeStudentList(incoming);
-            saveState();
-            renderAll();
-            alert(`${r.added} öğrenci eklendi` +
-                (r.kept ? `, ${r.kept} öğrenci zaten listedeydi (notları korundu)` : '') +
-                (r.extra ? `. CSV'de olmayan ${r.extra} öğrenci listenin sonunda.` : '.') +
-                '\nSıralama CSV dosyasındaki sırayla aynı.');
+            importStudents(rows);
         };
-        reader.readAsArrayBuffer(file);
+        reader.onerror = () => alert('CSV okunamadı. Tablo değiştirilmedi.');
+        reader.readAsText(file, 'UTF-8');
         csvInput.value = '';
     });
 
     pullDcpcBtn.addEventListener('click', () => {
-        const rows = document.querySelectorAll('#gradingTableContainer tbody tr');
+        const rows = Array.from(document.querySelectorAll('#gradingTableContainer tbody tr'), tr => ({
+            name: tr.querySelector('.student-name-col')?.textContent.trim() || '',
+            no: tr.querySelector('.student-no-col')?.textContent.trim() || ''
+        })).filter(row => row.name);
         if (!rows.length) {
             alert('DÇ / PÇ Hesaplayıcı tablosunda henüz öğrenci yok.');
             return;
         }
-        const incoming = [...rows].map(tr => ({
-            name: tr.querySelector('.student-name-col')?.textContent || '',
-            no: tr.querySelector('.student-no-col')?.textContent || ''
-        }));
-        const { added } = mergeStudentList(incoming);
-        const dcpcCourse = document.getElementById('courseCode')?.value.trim();
-        const dcpcInstr = document.getElementById('instructorName')?.value.trim();
-        if (dcpcCourse) state.course = dcpcCourse;
-        if (dcpcInstr) state.instructor = dcpcInstr;
-        saveState();
-        renderAll();
-        alert(added > 0 ? `${added} öğrenci DÇ / PÇ tablosundan aktarıldı.` : 'Tüm öğrenciler zaten listede.');
+        importStudents(rows, true);
     });
 
     clearBtn.addEventListener('click', () => {
@@ -552,11 +499,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 </td>
             </tr>`;
         } else {
-            state.students.forEach(st => {
+            labeledStudents().forEach(({ st, label }) => {
                 const total = calcMergeTotal(st);
                 const letter = getLetterGrade(total);
                 html += `<tr class="xl-student-row">
-                    <td class="xl-name-cell">${esc(st.name)}</td>
+                    <td class="xl-name-cell">${esc(label)}</td>
                     <td style="text-align:center"><input type="number" min="0" max="100" step="0.5" class="xl-num-input" value="${st.m1}" oninput="snUpdateMerge(this,'${st.id}','m1',false)" onchange="snUpdateMerge(this,'${st.id}','m1',true)" /></td>
                     <td style="text-align:center"><input type="number" min="0" max="100" step="0.5" class="xl-num-input" value="${st.m2}" oninput="snUpdateMerge(this,'${st.id}','m2',false)" onchange="snUpdateMerge(this,'${st.id}','m2',true)" /></td>
                     <td style="text-align:center"><input type="number" min="0" max="100" step="0.5" class="xl-num-input" value="${st.m3}" oninput="snUpdateMerge(this,'${st.id}','m3',false)" onchange="snUpdateMerge(this,'${st.id}','m3',true)" /></td>
@@ -641,11 +588,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 </td>
             </tr>`;
         } else {
-            state.students.forEach(st => {
+            labeledStudents().forEach(({ st, label }) => {
                 const total = calcJuryTotal(st);
                 const letter = getLetterGrade(total);
                 html += `<tr class="xl-student-row">
-                    <td class="xl-name-cell">${esc(st.name)}</td>
+                    <td class="xl-name-cell">${esc(label)}</td>
                     <td style="text-align:center"><input type="number" min="0" max="100" step="0.5" class="xl-num-input" value="${st.jInstructor}" oninput="snUpdateJury(this,'${st.id}',-1,false)" onchange="snUpdateJury(this,'${st.id}',-1,true)" /></td>`;
 
                 state.juryMembers.forEach((_, i) => {
@@ -836,13 +783,13 @@ document.addEventListener('DOMContentLoaded', () => {
         s.text('G3', 12, 'İMZA: ');
 
         const autoRows = new Set();
-        state.students.forEach((st, i) => {
+        labeledStudents().forEach(({ st, label }, i) => {
             const r = 4 + i;
             const total = calcMergeTotal(st);
-            const longName = st.name.length > 22;
+            const longName = label.length > 22;
             if (longName) autoRows.add(r);
             s.styleRow(r, '13 14 14 14 11 14 32 32 32 32 32');
-            s.text(`A${r}`, longName ? 27 : 13, st.name); // uzun isim alt satıra kayar
+            s.text(`A${r}`, longName ? 27 : 13, label); // uzun isim alt satıra kayar
             s.number(`B${r}`, 14, st.m1);
             s.number(`C${r}`, 14, st.m2);
             s.number(`D${r}`, 14, st.m3);
@@ -901,11 +848,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         s.text('Q3', 50, 'İMZA: ');
 
-        state.students.forEach((st, i) => {
+        labeledStudents().forEach(({ st, label }, i) => {
             const r = 3 + i;
             const total = calcJuryTotal(st);
-            if (st.name.length > 20) autoRows.add(r);
-            s.text(`A${r}`, 27, st.name);
+            if (label.length > 20) autoRows.add(r);
+            s.text(`A${r}`, 27, label);
             s.number(`B${r}`, 17, st.jInstructor);
             for (let j = 0; j < jCount; j++) {
                 s.number(`${colName(3 + j)}${r}`, j < 4 ? 17 : 11, st.jScores[j]);
@@ -948,7 +895,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         s.text('H3', 50, 'İMZA: ');
         // Not ve Harf Notu sütunları hocalar doldursun diye boş
-        state.students.forEach((st, i) => s.text(`A${3 + i}`, 13, st.name));
+        labeledStudents().forEach(({ label }, i) => s.text(`A${3 + i}`, 13, label));
 
         return s.xml({
             lastCol: 'N',
