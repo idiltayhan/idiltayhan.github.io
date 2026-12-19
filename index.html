@@ -268,6 +268,25 @@
                 </div>
             </div>
 
+            <div id="sn-dcpc-panel" class="sn-dcpc">
+                <div class="sn-dcpc-head">
+                    <strong>DÇ / PÇ Hesaplayıcı'ya Aktar</strong>
+                    <span>Öğrenciler aktarılır, proje ve kriter notları dağıtılır. Her öğrencinin DÇ/PÇ ortalaması buradaki son notuyla aynı olur.</span>
+                </div>
+                <div class="sn-dcpc-row">
+                    <label class="sn-dcpc-field">Ders
+                        <select id="sn-dcpc-course"></select>
+                    </label>
+                    <label class="sn-dcpc-field sn-dcpc-small">Proje sayısı
+                        <input id="sn-dcpc-count" type="number" min="1" max="10" value="3" />
+                    </label>
+                </div>
+                <div class="sn-dcpc-label">Proje adları ve dayandığı not</div>
+                <div id="sn-dcpc-projects" class="sn-dcpc-projects"></div>
+                <p class="sn-dcpc-hint">Her proje seçtiğiniz notun düzeyinde başlar, toplam son nota denk gelecek şekilde ayarlanır. Kriterler arasında öğrenciye özgü küçük farklar oluşur. Notlar tam sayıdır; son notta küsurat varsa yalnızca bir hücre küsuratlı olur. Notu 0 olan teslim 0 kalır.</p>
+                <button type="button" id="sn-dcpc-go" class="btn-lime">DÇ/PÇ'ye Aktar ve Notları Dağıt</button>
+            </div>
+
             <!-- EXCEL ÇALIŞMA KİTABI ÇERÇEVESİ -->
             <div class="xl-workbook">
                 <!-- SEKME 1: ARA DEĞ. VE FİNAL BİRLEŞTİRME -->
@@ -315,8 +334,8 @@
     </div>
 
     <!-- Mevcut DÇ/PÇ JS -->
-    <script src="script.js?v=5"></script>
+    <script src="script.js?v=6"></script>
     <!-- Araç Seçici + Excel Görünümlü Son Not Hesaplayıcı JS -->
-    <script src="son-not.js?v=3"></script>
+    <script src="son-not.js?v=4"></script>
 </body>
 </html>
