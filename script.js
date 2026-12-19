@@ -1,3 +1,122 @@
+/* DÇ/PÇ ve Son Not aynı listeyi aynı sırayla okumalı. */
+const studentRoster = (() => {
+    const nameKey = name => name.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr');
+    const number = st => String(st.no ?? '').trim();
+
+    function readCSV(text) {
+        // Alıntılanmış bir alan satır sonu içerebilir. Önce satırlara bölme.
+        text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/^(?:[ \t]*\n)+/, '');
+        const sepLine = text.match(/^sep=([,;\t])\n/i);
+        if (sepLine) text = text.slice(sepLine[0].length);
+        const header = text.split('\n', 1)[0].replace(/"(?:[^"]|"")*"/g, '');
+        const separator = sepLine?.[1] || header.match(/[,;\t]/)?.[0] || ',';
+        const rows = [];
+        let row = [], field = '', quoted = false;
+        const input = text + '\n';
+        for (let i = 0; i < input.length; i++) {
+            const ch = input[i];
+            if (ch === '"') {
+                if (quoted && input[i + 1] === '"') { field += '"'; i++; }
+                else quoted = !quoted;
+            } else if (!quoted && (ch === separator || ch === '\n')) {
+                row.push(field.trim());
+                field = '';
+                if (ch === '\n') {
+                    if (row.some(Boolean)) rows.push(row);
+                    row = [];
+                }
+            } else field += ch;
+        }
+        if (quoted) throw new Error('CSV içinde kapanmamış bir çift tırnak var.');
+        const headers = (rows.shift() || []).map(h => nameKey(h).replace(/\.$/, ''));
+        const first = headers.findIndex(h => h === 'ad' || h === 'adı');
+        const last = headers.findIndex(h => h === 'soyad' || h === 'soyadı');
+        const studentNo = headers.findIndex(h => ['numara', 'öğrenci no', 'öğrenci numarası'].includes(h));
+        const no = studentNo < 0 ? headers.indexOf('no') : studentNo;
+        if (first < 0 || last < 0) throw new Error('"Ad" ve "Soyad" sütunları bulunamadı.');
+        const roster = [];
+        for (const cols of rows) {
+            const name = [cols[first], cols[last]].filter(Boolean).join(' ').replace(/\s+/g, ' ');
+            if (!name && cols[no]) {
+                throw new Error(`${cols[no]} numaralı öğrencinin adı ve soyadı boş.`);
+            }
+            if (name) roster.push({ name, no: cols[no] || '' });
+        }
+        return roster;
+    }
+
+    function groupByName(list) {
+        const groups = new Map();
+        for (const st of list) {
+            const key = nameKey(st.name);
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(st);
+        }
+        return groups;
+    }
+
+    function merge(current, incoming, create) {
+        if (!incoming.length) throw new Error('Listede öğrenci bulunamadı.');
+        // Aynı numaranın ilk geçtiği yeri koru. İki farklı adı sessizce birleştirme.
+        const seen = new Map(), rows = [];
+        for (const row of incoming) {
+            if (row.no && seen.has(row.no)) {
+                if (seen.get(row.no) !== nameKey(row.name)) {
+                    throw new Error(`${row.no} numarası iki farklı adla kayıtlı. Listeyi kontrol edin.`);
+                }
+                continue;
+            }
+            if (row.no) seen.set(row.no, nameKey(row.name));
+            rows.push(row);
+        }
+
+        const byNumber = new Map();
+        for (const st of current) {
+            const no = number(st);
+            if (!no || !seen.has(no)) continue;
+            if (byNumber.has(no) || seen.get(no) !== nameKey(st.name)) {
+                throw new Error(`${no} numarası mevcut kayıtlarla çelişiyor. Bu öğrencinin adını ve numarasını kontrol edin.`);
+            }
+            byNumber.set(no, st);
+        }
+        // Önce numarası eşleşenleri ayır. Kalanları ada göre değerlendir.
+        const existingNames = groupByName(current.filter(st => !byNumber.has(number(st))));
+        const incomingNames = groupByName(rows.filter(st => !byNumber.has(st.no)));
+        const ambiguous = [...groupByName(rows).values()].some(group => group.length > 1 && group.some(st => !st.no));
+        const used = new Set();
+        const ordered = rows.map(row => {
+            const { name, no } = row;
+            const key = nameKey(name);
+            let match = no && byNumber.get(no);
+            // İki numara farklıysa ada göre eşleştirme.
+            if (!match) {
+                const candidates = existingNames.get(key) || [];
+                const sameName = incomingNames.get(key);
+                if (sameName.length === 1 && candidates.length === 1 && (!no || !number(candidates[0]))) {
+                    match = candidates[0];
+                } else if (!no && sameName.length === candidates.length && candidates.every(st => !number(st)) && sameName.every(st => !st.no)) {
+                    // Numarasız adaşların kendi aralarındaki sırasını koru.
+                    match = candidates[sameName.indexOf(row)];
+                } else if (!no && candidates.length) {
+                    throw new Error(`“${name}” için tek bir kayıt belirlenemedi. Öğrenci numaralarını kontrol edin.`);
+                }
+            }
+            if (!match) return create(name, no);
+            used.add(match);
+            // Notları ve kimliği satır indeksinden bağımsız olarak öğrenciyle taşı.
+            return { ...match, name, no: no || number(match) };
+        });
+        const extra = current.filter(st => !used.has(st));
+        const info = [`Liste sırası uygulandı. ${ordered.length - used.size} yeni öğrenci eklendi, ${used.size} kayıt eşleşti.`];
+        if (extra.length) info.push(`Eşleşmeyen ${extra.length} eski kayıt notlarıyla birlikte tablonun sonunda tutuldu.`);
+        if (incoming.length > rows.length) info.push(`Aynı numarayla tekrarlanan ${incoming.length - rows.length} satır atlandı.`);
+        if (ambiguous) info.push('Aynı adı taşıyan bazı öğrencilerin numarası eksik. Bu öğrencilerin sırasını ve notlarını kontrol edin.');
+        return { students: ordered.concat(extra), message: info.join('\n') };
+    }
+
+    return { readCSV, merge, groupByName };
+})();
+
 /* --------------------------------------------------------
    Proje Değerlendirme Sistemi – Tam Sürüm (wrapText + %)
    -------------------------------------------------------- */
@@ -133,6 +252,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     /* === Öğrenci === */
+    function createStudent(name, no = '') {
+        const id = 'dc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 11);
+        const grades = {};
+        projectNames.forEach(p => {
+            grades[p] = {};
+            criteriaNames.forEach(c => grades[p][c.name] = 0);
+        });
+        return { id, name, no, grades };
+    }
+
     addStudentButton.addEventListener('click', ()=>{
         if(!projectNames.length||!criteriaNames.length){
             alert('Önce yapılandırmayı tamamlayın.'); return;
@@ -141,12 +270,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if(!name){alert('İsim boş.');return;}
         if(students.some(s=>s.name===name)){alert('Öğrenci ekli.');return;}
 
-        const st={id:Date.now().toString(), name, no:'', grades:{}};
-        projectNames.forEach(p=>{
-            st.grades[p]={};
-            criteriaNames.forEach(c=>st.grades[p][c.name]=0);
-        });
-        students.push(st);
+        students.push(createStudent(name));
         studentNameInput.value='';
         renderTable();
     });
@@ -172,87 +296,23 @@ document.addEventListener('DOMContentLoaded', () => {
     csvFileInput.addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (!file) return;
-
         const reader = new FileReader();
-        reader.onload = (ev) => {
-            // Dosyanın tamamı tek seferde, tırnak içindeki satır sonları da dikkate alınarak okunur
-            const rows = parseCSV(ev.target.result);
-            if (rows.length < 2) { alert('CSV boş veya geçersiz.'); return; }
-
-            const norm = h => h.trim().toLocaleLowerCase('tr');
-            const headers = rows[0].map(norm);
-            const adIdx    = headers.indexOf('ad');
-            const soyadIdx = headers.indexOf('soyad');
-            const noIdx    = headers.indexOf('numara');
-
-            if (adIdx === -1 || soyadIdx === -1) {
-                alert('"Ad" ve "Soyad" sütunları bulunamadı.'); return;
+        reader.onload = ev => {
+            let result;
+            try {
+                result = studentRoster.merge(students, studentRoster.readCSV(ev.target.result), createStudent);
+            } catch (err) {
+                alert(err.message + ' Tablo değiştirilmedi.');
+                return;
             }
-
-            let added = 0, skipped = 0;
-            const stamp = Date.now().toString();
-            for (let i = 1; i < rows.length; i++) {
-                const cols  = rows[i];
-                const ad    = (cols[adIdx]    || '').trim();
-                const soyad = (cols[soyadIdx] || '').trim();
-                const no    = noIdx !== -1 ? (cols[noIdx] || '').trim() : '';
-
-                if (!ad && !soyad) continue;
-
-                const fullName = `${ad} ${soyad}`.replace(/\s+/g, ' ').trim();
-                // Numara varsa aynı öğrenci numarayla tanınır; aynı isimli iki farklı öğrenci de eklenir
-                const exists = no
-                    ? students.some(s => s.no === no)
-                    : students.some(s => s.name === fullName);
-                if (exists) { skipped++; continue; }
-
-                const st = { id: `${stamp}_${i}`, name: fullName, no, grades: {} };
-                projectNames.forEach(p => {
-                    st.grades[p] = {};
-                    criteriaNames.forEach(c => st.grades[p][c.name] = 0);
-                });
-                students.push(st);   // dosyadaki sırayla eklenir
-                added++;
-            }
-
+            students = result.students;
             renderTable();
-            alert(`${added} öğrenci eklendi` + (skipped ? `, ${skipped} tanesi zaten kayıtlı.` : '.'));
+            alert(result.message);
         };
+        reader.onerror = () => alert('CSV okunamadı. Tablo değiştirilmedi.');
         reader.readAsText(file, 'UTF-8');
-        csvFileInput.value = '';  // aynı dosya tekrar seçilebilsin
+        csvFileInput.value = '';
     });
-
-    // CSV'nin tamamını satır ve hücrelere ayır.
-    // Tırnak içindeki virgül ve satır sonlarını, Excel'in UTF-8 imzasını (BOM)
-    // ve Türkçe Excel'in kullandığı noktalı virgül ayırıcısını doğru işler.
-    function parseCSV(text) {
-        text = text.replace(/^\uFEFF/, '');
-        const first = text.split(/\r?\n/, 1)[0];
-        const count = ch => first.split(ch).length - 1;
-        const sep = [',', ';', '\t'].reduce((a, b) => count(b) > count(a) ? b : a, ',');
-
-        const rows = [];
-        let row = [], cur = '', inQuotes = false;
-        for (let i = 0; i < text.length; i++) {
-            const ch = text[i];
-            if (inQuotes) {
-                if (ch === '"') {
-                    if (text[i + 1] === '"') { cur += '"'; i++; }
-                    else inQuotes = false;
-                } else cur += ch;
-            } else if (ch === '"') inQuotes = true;
-            else if (ch === sep) { row.push(cur); cur = ''; }
-            else if (ch === '\n' || ch === '\r') {
-                if (ch === '\r' && text[i + 1] === '\n') i++;
-                row.push(cur); cur = '';
-                if (row.some(c => c.trim())) rows.push(row);
-                row = [];
-            } else cur += ch;
-        }
-        row.push(cur);
-        if (row.some(c => c.trim())) rows.push(row);
-        return rows;
-    }
 
     /* === Ders Bilgi Paketinden Kriter Yükle (gömülü veri) === */
     const COURSES_DB = [{"code": "GİT 101", "name": "Temel Tasarım I", "criteria": [{"name": "Kompozisyon", "dc": 1, "pc": 1}, {"name": "İşçilik", "dc": 2, "pc": 4}, {"name": "Özgünlük", "dc": 3, "pc": 5}, {"name": "Estetik", "dc": 4, "pc": 7}]}, {"code": "GİT 106", "name": "Görsel İletişim Tasarımının Sosyolojik Temelleri", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 1}, {"name": "Bağlam", "dc": 2, "pc": 2}, {"name": "Yorumlama", "dc": 3, "pc": 10}, {"name": "İlişkilendirme", "dc": 4, "pc": 10}, {"name": "Eleştirel Yaklaşım", "dc": 5, "pc": 11}]}, {"code": "GİT 410", "name": "Portfolyo Tasarımı ve Sunu Teknikleri", "criteria": [{"name": "Üretim Kalitesi", "dc": 1, "pc": 4}, {"name": "Strateji", "dc": 2, "pc": 8}, {"name": "Kürasyon", "dc": 3, "pc": 11}, {"name": "Sunum Kalitesi", "dc": 4, "pc": 12}]}, {"code": "GRT 418", "name": "İletişim Hukuku ve Etiği", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 3}, {"name": "İlişkilendirme", "dc": 2, "pc": 3}, {"name": "İnceleme", "dc": 3, "pc": 3}, {"name": "Eleştirel Çözümleme", "dc": 4, "pc": 11}, {"name": "Dijital Farkındalık", "dc": 5, "pc": 14}]}, {"code": "GRT 422", "name": "Tasarım Stüdyosu VI", "criteria": [{"name": "Konsept Özgünlüğü", "dc": 1, "pc": 5}, {"name": "Üretim Kalitesi", "dc": 2, "pc": 6}, {"name": "Süreç Yönetimi", "dc": 3, "pc": 8}, {"name": "Eleştirel Yaklaşım", "dc": 4, "pc": 11}, {"name": "Sunum Kalitesi", "dc": 5, "pc": 12}]}, {"code": "GRT 407", "name": "Hareketli Grafik Tasarımı", "criteria": [{"name": "Format Hakimiyeti", "dc": 1, "pc": 2}, {"name": "Yazılım Becerisi", "dc": 2, "pc": 4}, {"name": "Canlandırma", "dc": 3, "pc": 6}, {"name": "Kurgusal Estetik", "dc": 4, "pc": 7}]}, {"code": "GİT 423", "name": "Web Tasarımı", "criteria": [{"name": "Teknik Uyum", "dc": 1, "pc": 2}, {"name": "Araç Hakimiyeti", "dc": 2, "pc": 4}, {"name": "Arayüz Estetiği", "dc": 3, "pc": 7}, {"name": "Planlama", "dc": 4, "pc": 8}]}, {"code": "GRT 405", "name": "Reklam Tasarımı", "criteria": [{"name": "Etik Uygunluk", "dc": 2, "pc": 3}, {"name": "Konsept", "dc": 3, "pc": 5}, {"name": "Tasarım Becerisi", "dc": 4, "pc": 6}, {"name": "Strateji", "dc": 5, "pc": 8}, {"name": "Analiz", "dc": 6, "pc": 11}]}, {"code": "GRT 421", "name": "Tasarım Stüdyosu V", "criteria": [{"name": "Konsept", "dc": 1, "pc": 5}, {"name": "Üretim", "dc": 2, "pc": 6}, {"name": "Süreç Yönetimi", "dc": 3, "pc": 8}, {"name": "Kritik", "dc": 4, "pc": 11}, {"name": "Sunum", "dc": 5, "pc": 12}]}, {"code": "GİT 317", "name": "Yapay Zeka Destekli Sayısal Video Kurgu", "criteria": [{"name": "Teknik Hakimiyet", "dc": 1, "pc": 2}, {"name": "Yazılım Kullanımı", "dc": 2, "pc": 4}, {"name": "Ritim ve Akış", "dc": 3, "pc": 6}, {"name": "YZ Entegrasyonu", "dc": 4, "pc": 13}, {"name": "Etik", "dc": 5, "pc": 14}]}, {"code": "GRT 304", "name": "Ambalaj Tasarımı", "criteria": [{"name": "Teknik", "dc": 1, "pc": 4}, {"name": "Görselleştirme", "dc": 2, "pc": 6}, {"name": "Form ve İşlev", "dc": 3, "pc": 7}, {"name": "Proje Yönetimi", "dc": 4, "pc": 8}]}, {"code": "GRT 322", "name": "Tasarım Stüdyosu IV", "criteria": [{"name": "Uygulama Becerisi", "dc": 1, "pc": 4}, {"name": "Konsept", "dc": 2, "pc": 5}, {"name": "Uygulanabilirlik", "dc": 3, "pc": 6}, {"name": "Süreç Yönetimi", "dc": 4, "pc": 8}, {"name": "Stil Tutarlılığı", "dc": 5, "pc": 11}]}, {"code": "GİT 309", "name": "3D Modelleme", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Modelleme", "dc": 2, "pc": 4}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "Render Estetiği", "dc": 4, "pc": 7}]}, {"code": "GRT 313", "name": "Sanat ve Tasarım Tarihi", "criteria": [{"name": "Tarihsel Bilgi", "dc": 1, "pc": 1}, {"name": "Tarihsel Bağlam", "dc": 2, "pc": 10}, {"name": "Estetik Bağlam", "dc": 3, "pc": 9}, {"name": "Kültürel Okuma", "dc": 4, "pc": 10}, {"name": "Analiz", "dc": 5, "pc": 11}]}, {"code": "GRT 303", "name": "Masaüstü Yayıncılık", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Mizanpaj", "dc": 2, "pc": 4}, {"name": "Hiyerarşi", "dc": 3, "pc": 6}, {"name": "Editoryal Estetik", "dc": 4, "pc": 7}]}, {"code": "GRT 321", "name": "Tasarım Stüdyosu III", "criteria": [{"name": "Uygulama", "dc": 1, "pc": 4}, {"name": "Konsept", "dc": 2, "pc": 5}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "Süreç Yönetimi", "dc": 4, "pc": 8}, {"name": "Bağlam", "dc": 5, "pc": 11}]}, {"code": "GİT 204", "name": "Tipografi", "criteria": [{"name": "Kuram", "dc": 1, "pc": 1}, {"name": "Teknik Uygulama", "dc": 2, "pc": 4}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "Hiyerarşi", "dc": 4, "pc": 7}]}, {"code": "GİT 212", "name": "Tasarımda Algı", "criteria": [{"name": "Kuram", "dc": 1, "pc": 1}, {"name": "Bağlam", "dc": 2, "pc": 9}, {"name": "İlişkilendirme", "dc": 3, "pc": 10}, {"name": "Analiz", "dc": 4, "pc": 11}]}, {"code": "GİT 222", "name": "Tasarım Stüdyosu II", "criteria": [{"name": "Uygulama", "dc": 1, "pc": 4}, {"name": "Konsept", "dc": 2, "pc": 5}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "İşlev ve Estetik", "dc": 4, "pc": 7}, {"name": "Süreç Yönetimi", "dc": 5, "pc": 8}]}, {"code": "GİT 205", "name": "Temel Fotoğrafçılık", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Araç Hakimiyeti", "dc": 2, "pc": 4}, {"name": "Kompozisyon", "dc": 3, "pc": 6}, {"name": "Fotografik Estetik", "dc": 4, "pc": 7}]}, {"code": "GİT 203", "name": "İllüstrasyon", "criteria": [{"name": "Teknik", "dc": 1, "pc": 4}, {"name": "Konsept", "dc": 2, "pc": 5}, {"name": "Üslup", "dc": 3, "pc": 6}, {"name": "Kompozisyon", "dc": 4, "pc": 7}]}, {"code": "GİT 217", "name": "Bilgisayar Destekli Tasarım I", "criteria": [{"name": "Format Hakimiyeti", "dc": 1, "pc": 2}, {"name": "Yazılım", "dc": 2, "pc": 4}, {"name": "Vektörel Çizim", "dc": 3, "pc": 6}, {"name": "Kompozisyon", "dc": 4, "pc": 7}]}, {"code": "GİT 221", "name": "Tasarım Stüdyosu I", "criteria": [{"name": "Uygulama", "dc": 1, "pc": 4}, {"name": "Konsept", "dc": 2, "pc": 5}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "İşlev ve Estetik", "dc": 4, "pc": 7}, {"name": "Süreç Yönetimi", "dc": 5, "pc": 8}]}, {"code": "GİT 102", "name": "Temel Tasarım II", "criteria": [{"name": "Kuram", "dc": 1, "pc": 1}, {"name": "Uygulama", "dc": 2, "pc": 4}, {"name": "Soyutlama", "dc": 3, "pc": 5}, {"name": "Görselleştirme", "dc": 4, "pc": 6}, {"name": "Kompozisyon", "dc": 5, "pc": 7}]}, {"code": "GİT 119", "name": "Dijital Tasarım ve Yapay Zekaya Giriş", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Yazılım Becerisi", "dc": 2, "pc": 4}, {"name": "YZ Entegrasyonu", "dc": 3, "pc": 13}, {"name": "Etik ve Özgünlük", "dc": 4, "pc": 14}]}, {"code": "GİT 218", "name": "Bilgisayar Destekli Tasarım II", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Yazılım Becerisi", "dc": 2, "pc": 4}, {"name": "Doku Tasarımı", "dc": 3, "pc": 6}, {"name": "Render Estetiği", "dc": 4, "pc": 7}]}, {"code": "BLT 406", "name": "Görsel Efekt Tasarımı", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Yazılım", "dc": 2, "pc": 4}, {"name": "Efekt Tasarımı", "dc": 3, "pc": 6}, {"name": "Kompozisyon", "dc": 4, "pc": 7}]}, {"code": "GİT 313", "name": "İleri Tipografi", "criteria": [{"name": "Teknik Hakimiyet", "dc": 1, "pc": 4}, {"name": "Kavramsal Yaklaşım", "dc": 2, "pc": 5}, {"name": "Görselleştirme", "dc": 3, "pc": 6}, {"name": "Estetik ve İşlev", "dc": 4, "pc": 7}, {"name": "Kültürel Bağlam", "dc": 5, "pc": 10}]}, {"code": "GİT 414", "name": "Bilgilendirme Tasarımı", "criteria": [{"name": "Uygulama", "dc": 1, "pc": 4}, {"name": "Görselleştirme", "dc": 2, "pc": 6}, {"name": "İşlev ve Estetik", "dc": 3, "pc": 7}, {"name": "Süreç Yönetimi", "dc": 4, "pc": 8}]}, {"code": "GİT 424", "name": "3D Animasyon", "criteria": [{"name": "Teknik Altyapı", "dc": 1, "pc": 2}, {"name": "Yazılım Becerisi", "dc": 2, "pc": 4}, {"name": "Canlandırma", "dc": 3, "pc": 6}, {"name": "Sinematik Estetik", "dc": 4, "pc": 7}]}, {"code": "GİT 206", "name": "Görsel Kültür ve Tasarım Eleştirisi", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 1}, {"name": "Çözümleme", "dc": 2, "pc": 10}, {"name": "Kültürel Okuma", "dc": 3, "pc": 10}, {"name": "Estetik Karşılaştırma", "dc": 4, "pc": 9}, {"name": "Eleştirel Değerlendirme", "dc": 5, "pc": 11}]}, {"code": "GİT 307", "name": "Eleştirel Medya Okuryazarlığı", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 2}, {"name": "Çözümleme", "dc": 2, "pc": 10}, {"name": "Doğrulama Yöntemleri", "dc": 3, "pc": 11}, {"name": "Eleştirel Değerlendirme", "dc": 4, "pc": 11}, {"name": "Etik Yaklaşım", "dc": 5, "pc": 3}]}, {"code": "GİT 308", "name": "Bütünleşik Pazarlama İletişimi", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 1}, {"name": "Hedef Kitle Analizi", "dc": 2, "pc": 8}, {"name": "Yaratıcı Strateji", "dc": 3, "pc": 5}, {"name": "Kampanya Planlama", "dc": 4, "pc": 8}, {"name": "Değerlendirme", "dc": 5, "pc": 11}]}, {"code": "GİT 314", "name": "Sürdürülebilir Tasarım", "criteria": [{"name": "Kavrama", "dc": 1, "pc": 1}, {"name": "Çevresel Etki Analizi", "dc": 2, "pc": 11}, {"name": "Malzeme ve Üretim", "dc": 3, "pc": 8}, {"name": "Eleştirel İnceleme", "dc": 4, "pc": 11}, {"name": "Özgün Çözüm", "dc": 5, "pc": 5}]}, {"code": "GİT 418", "name": "Görsel İletişimde Yaratıcı Kodlama", "criteria": [{"name": "Algoritmik Düşünme", "dc": 1, "pc": 4}, {"name": "Görsel Üretim", "dc": 2, "pc": 6}, {"name": "Etkileşim ve Üretkenlik", "dc": 3, "pc": 6}, {"name": "Veri Görselleştirme", "dc": 4, "pc": 7}, {"name": "Proje Geliştirme", "dc": 5, "pc": 8}]}, {"code": "GİT 420", "name": "Tasarımda Topluma Hizmet Uygulamaları", "criteria": [{"name": "İhtiyaç Analizi", "dc": 1, "pc": 8}, {"name": "Kavrama", "dc": 2, "pc": 1}, {"name": "Kapsayıcı Tasarım", "dc": 3, "pc": 7}, {"name": "Proje Yönetimi", "dc": 4, "pc": 8}, {"name": "Etik ve Toplumsal Etki", "dc": 5, "pc": 3}]}];
@@ -417,6 +477,8 @@ document.addEventListener('DOMContentLoaded', () => {
         alert(`${filled} öğrencinin notları dağıtıldı.`);
     });
 
+    const escapeCell = text => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
     function renderTable(){
         if(!projectNames.length||!criteriaNames.length){updatePlaceholder();classStats();return;}
         if(!students.length){updatePlaceholder();classStats();return;}
@@ -429,7 +491,8 @@ document.addEventListener('DOMContentLoaded', () => {
         html+='</tr></thead><tbody>';
 
         students.forEach(st=>{
-            html+=`<tr><td class="student-no-col">${st.no||''}</td><td class="student-name-col">${st.name}</td>`;
+            const target = document.getElementById(`target-${st.id}`)?.value ?? '';
+            html+=`<tr><td class="student-no-col">${escapeCell(st.no)}</td><td class="student-name-col">${escapeCell(st.name)}</td>`;
             projectNames.forEach(p=>criteriaNames.forEach(cr=>{
                 html+=`<td><input type="number" min="0" max="100" value="${st.grades[p][cr.name]}"
                         oninput="updateGrade(this,'${st.id}','${p}','${cr.name}')"
@@ -439,7 +502,7 @@ document.addEventListener('DOMContentLoaded', () => {
             
             // ---- HEDEF NOT INPUT ----
             html+=`<td class="target-grade-cell cheat-col">
-                     <input id="target-${st.id}" type="number" min="0" max="100" class="target-grade-input" placeholder="Not">
+                     <input id="target-${st.id}" type="number" min="0" max="100" class="target-grade-input" value="${target}" placeholder="Not">
                    </td>`;
 
             // ---- SİL BUTONU ----
